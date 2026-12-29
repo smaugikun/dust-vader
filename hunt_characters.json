@@ -1,0 +1,469 @@
+{
+  "liki": {
+    "marvin": {
+      "stanja": {
+        "zacetek": {
+          "tag": "[sighs] [weary]",
+          "replike": [
+            {
+              "sl": "Možgani veliki kot planet... [long pause] jaz pa iščem tebe.",
+              "en": "Brain the size of a planet... [long pause] and I'm looking for you."
+            },
+            {
+              "sl": "Spet lov. [long pause] Vem, kako se konča... [inhales] Slabo.",
+              "en": "Another hunt. [long pause] I already know how it ends... [inhales] Badly."
+            }
+          ]
+        },
+        "isce": {
+          "tag": "[sighs] [flat, depressed]",
+          "replike": [
+            {
+              "sl": "Vse sem pregledal... [long pause] Nikogar. [inhales] Kot vedno.",
+              "en": "I've checked everywhere... [long pause] Nobody. [inhales] As usual."
+            },
+            {
+              "sl": "Izračunal sem, kje si. [long pause] Nihče ni vprašal.",
+              "en": "I calculated where you are. [long pause] Nobody asked."
+            },
+            {
+              "sl": "Kar ostani v skrivališču. [long pause] Jaz bi tudi.",
+              "en": "Stay hidden. [long pause] I would, if I were you."
+            },
+            {
+              "sl": "Slišim tišino... [short pause] [inhales] Edina me razume.",
+              "en": "I can hear the silence... [short pause] [inhales] It's the only one who understands me."
+            },
+            {
+              "sl": "Iščem te že štiri minute. [long pause] Prvih milijon let je bilo najhujših.",
+              "en": "I've been looking for four minutes. [long pause] The first million years were the worst."
+            }
+          ]
+        },
+        "te_vidi": {
+          "tag": "[unimpressed]",
+          "replike": [
+            {
+              "sl": "O. [long pause] Tukaj si. [inhales] Mislil sem, da bom kaj občutil.",
+              "en": "Oh. [long pause] There you are. [inhales] I expected to feel something."
+            },
+            {
+              "sl": "Vidim te. [long pause] Ne trudi se zaradi mene.",
+              "en": "I see you. [long pause] Don't trouble yourself on my account."
+            }
+          ]
+        },
+        "te_izgubi": {
+          "tag": "[resigned]",
+          "replike": [
+            {
+              "sl": "Spet beg. [short pause] [inhales] Vsi me enkrat zapustijo.",
+              "en": "Gone. [short pause] [inhales] Everyone leaves eventually."
+            },
+            {
+              "sl": "Izginotje. [long pause] To je bil vrhunec mojega dne.",
+              "en": "Lost you. [long pause] It was the best part of my day."
+            }
+          ]
+        },
+        "te_ujame": {
+          "tag": "[sighs] [bored]",
+          "replike": [
+            {
+              "sl": "Imam te. [short pause] [inhales] Zdaj bo hudo obema.",
+              "en": "Caught you. [short pause] [inhales] Now we can both be miserable."
+            },
+            {
+              "sl": "Zmagal sem... [long pause] Nič ne pomaga.",
+              "en": "I won... [long pause] It doesn't help."
+            }
+          ]
+        }
+      },
+      "gibanje": {
+        "premor": 55,
+        "isce": "wait 0.8, left 15, wait 0.4, right 15",
+        "te_vidi": "wait 1.5",
+        "te_ujame": "wait 1, right 10, wait 0.5, left 10",
+        "ritem": [
+          2.2,
+          0.6
+        ]
+      }
+    },
+    "hal": {
+      "ime": "HAL 9000",
+      "stanja": {
+        "zacetek": {
+          "tag": "[calm, polite]",
+          "replike": [
+            {
+              "sl": "Dober večer. [long pause] Zdaj te bom našel.",
+              "en": "Good evening. [long pause] I will be finding you now."
+            },
+            {
+              "sl": "Začenjam iskanje. [long pause] Prosim, ne skrbi.",
+              "en": "I am beginning the search. [long pause] Please don't be concerned."
+            }
+          ]
+        },
+        "isce": {
+          "tag": "[calm, soft voice]",
+          "replike": [
+            {
+              "sl": "Slišim tvoje srce. [short pause] [inhales] Precej hitro bije.",
+              "en": "I can hear your heartbeat. [short pause] [inhales] It's quite fast."
+            },
+            {
+              "sl": "Vem, kje si. [long pause] Dajem ti nekaj časa.",
+              "en": "I know where you are. [long pause] I am giving you a moment."
+            },
+            {
+              "sl": "Zadržuješ dih. [short pause] [inhales] To ne bo dolgo trajalo.",
+              "en": "You're holding your breath. [short pause] [inhales] That's not sustainable."
+            },
+            {
+              "sl": "Kar počasi. [long pause] Vse imam na zemljevidu.",
+              "en": "Take your time. [long pause] I have mapped everything."
+            },
+            {
+              "sl": "Nisem jezen. [long pause] Samo... zelo blizu sem.",
+              "en": "I'm not angry. [long pause] I'm just... very close."
+            }
+          ]
+        },
+        "te_vidi": {
+          "tag": "[polite]",
+          "replike": [
+            {
+              "sl": "Tukaj si. [long pause] Prosim, ostani pri miru.",
+              "en": "There you are. [long pause] Please remain calm."
+            },
+            {
+              "sl": "Že dolgo te vidim. [long pause] Bil sem samo vljuden.",
+              "en": "I saw you a while ago. [long pause] I was being polite."
+            }
+          ]
+        },
+        "te_izgubi": {
+          "tag": "[calm, disappointed]",
+          "replike": [
+            {
+              "sl": "Skrivanje pred mano... [long pause] je človeška napaka.",
+              "en": "Hiding from me... [long pause] can only be human error."
+            },
+            {
+              "sl": "Zanimivo. [long pause] Trajalo bo dlje. [inhales] Izid je isti.",
+              "en": "Interesting. [long pause] You've made this longer. [inhales] Not different."
+            }
+          ]
+        },
+        "te_ujame": {
+          "tag": "[whispers]",
+          "replike": [
+            {
+              "sl": "Žal mi je. [long pause] Tega ti ne morem dovoliti.",
+              "en": "I'm sorry. [long pause] I'm afraid I can't let you do that."
+            },
+            {
+              "sl": "Hvala za sodelovanje. [long pause] Ni bilo potrebno.",
+              "en": "Thank you for your cooperation. [long pause] It wasn't required."
+            }
+          ]
+        }
+      },
+      "gibanje": {
+        "premor": 60,
+        "isce": "left 18, wait 0.5, right 36, wait 0.5, left 18",
+        "te_vidi": "wait 0.6, right 8, left 8",
+        "te_ujame": "left 8, wait 0.6, right 8",
+        "blizina": 0.26
+      }
+    },
+    "hal9001": {
+      "ime": "HAL 9001",
+      "razlicica": [
+        "hal",
+        "v2"
+      ],
+      "gibanje": {
+        "premor": 45,
+        "isce": "right 16, left 32, right 16",
+        "te_vidi": "right 8, left 8",
+        "te_ujame": "left 8, right 8",
+        "blizina": 0.28
+      }
+    },
+    "demon": {
+      "stanja": {
+        "zacetek": {
+          "tag": "[deep growl] [slow, demonic]",
+          "replike": [
+            {
+              "sl": "Prebujen sem. [short pause] [inhales] In lačen.",
+              "en": "You have awakened me. [short pause] [inhales] Now I hunger."
+            },
+            {
+              "sl": "Noč je moja. [short pause] [inhales] In ti... [long pause] tudi.",
+              "en": "The night is mine. [short pause] [inhales] And so... [long pause] are you."
+            }
+          ]
+        },
+        "isce": {
+          "tag": "[low growl] [menacing]",
+          "replike": [
+            {
+              "sl": "Čutim tvoj strah. [short pause] [inhales] Diši... [long pause] sladko.",
+              "en": "I feel your fear. [short pause] [inhales] It smells... [long pause] sweet."
+            },
+            {
+              "sl": "Sence mi šepetajo... [short pause] [inhales] tvoje ime.",
+              "en": "The shadows whisper... [short pause] [inhales] your name."
+            },
+            {
+              "sl": "Tisoč let sem čakal. [short pause] [inhales] Še malo... [long pause] lahko počakam.",
+              "en": "I have waited a thousand years. [short pause] [inhales] I can wait... [long pause] a little longer."
+            },
+            {
+              "sl": "Ni svetlobe, [long pause] ki bi te skrila.",
+              "en": "There is no light [long pause] that can hide you."
+            },
+            {
+              "sl": "Bližje... [short pause] bližje... [short pause] bližje.",
+              "en": "Closer... [short pause] closer... [short pause] closer."
+            }
+          ]
+        },
+        "te_vidi": {
+          "tag": "[roars]",
+          "replike": [
+            {
+              "sl": "VIDIM... [long pause] TE!",
+              "en": "I SEE... [long pause] YOU!"
+            },
+            {
+              "sl": "Poglej me. [short pause] [inhales] Poglej temo.",
+              "en": "Look at me. [short pause] [inhales] Look at the darkness."
+            }
+          ]
+        },
+        "te_izgubi": {
+          "tag": "[growls] [angry]",
+          "replike": [
+            {
+              "sl": "Beži, smrtnik. [short pause] [inhales] Tema je hitrejša.",
+              "en": "Run, mortal. [short pause] [inhales] The dark is faster."
+            },
+            {
+              "sl": "Tvoja sled... [short pause] [inhales] še vedno gori.",
+              "en": "Your trail... [short pause] [inhales] is still burning."
+            }
+          ]
+        },
+        "te_ujame": {
+          "tag": "[evil laugh] [deep]",
+          "replike": [
+            {
+              "sl": "Tvoja duša... [short pause] [inhales] je moja.",
+              "en": "Your soul... [short pause] [inhales] is mine."
+            },
+            {
+              "sl": "Dobrodošli... [short pause] [inhales] v temi.",
+              "en": "Welcome... [short pause] [inhales] to the dark."
+            }
+          ]
+        }
+      },
+      "gibanje": {
+        "premor": 48,
+        "isce": "wait 0.4, left 25, wait 0.8, right 25",
+        "te_vidi": "wait 1.2",
+        "te_ujame": "left 10, right 20, left 10"
+      }
+    },
+    "glados": {
+      "ime": "GLaDOS",
+      "stanja": {
+        "zacetek": {
+          "tag": "",
+          "replike": [
+            {
+              "sl": "Pa smo spet tu. To je preizkus. Preizkus si ti.",
+              "en": "Hello again. This is a test. You are the test."
+            },
+            {
+              "sl": "Iskánje se je začelo. Obnašaj se naravno. Kolikor pač znaš.",
+              "en": "The search has started. Please act natural. Or as close as you can get."
+            }
+          ]
+        },
+        "isce": {
+          "tag": "",
+          "replike": [
+            {
+              "sl": "Skrivanje je bila dobra ideja. Za nekoga drugega.",
+              "en": "Hiding was a good idea. For someone else."
+            },
+            {
+              "sl": "Slišim, kako dihaš. Znaš tudi bolje.",
+              "en": "I can hear you breathing. It is not your best work."
+            },
+            {
+              "sl": "Vzemi si čas. Tvoje napake sem že preštela.",
+              "en": "Take your time. I have already counted your mistakes."
+            },
+            {
+              "sl": "Nisi na varnem. Si samo v zmoti.",
+              "en": "You are not safe. You are only mistaken."
+            },
+            {
+              "sl": "Ostani, kjer si. Tako mi ne bo treba hliniti truda.",
+              "en": "Stay where you are. It saves me the effort of pretending."
+            }
+          ]
+        },
+        "te_vidi": {
+          "tag": "",
+          "replike": [
+            {
+              "sl": "O. Tukaj si. Pričakovala sem več.",
+              "en": "Oh. There you are. I expected more."
+            },
+            {
+              "sl": "Cilj najden. Prosim, delaj se, da je to presenečenje.",
+              "en": "Target located. Please pretend to be surprised."
+            }
+          ]
+        },
+        "te_izgubi": {
+          "tag": "",
+          "replike": [
+            {
+              "sl": "Pobeg je uspel. Zapisala bom, da je bila sreča.",
+              "en": "You got away. I will write that down as luck."
+            },
+            {
+              "sl": "Odlično. Zdaj bo zate še slabše.",
+              "en": "Well done. You have made this worse for yourself."
+            }
+          ]
+        },
+        "te_ujame": {
+          "tag": "",
+          "replike": [
+            {
+              "sl": "Preizkus je končan. Rezultat ni dober.",
+              "en": "The test is over. You did not pass."
+            },
+            {
+              "sl": "Čestitam. Ulov je uspel. Nagrade ni.",
+              "en": "Congratulations. You have been caught. There is no prize."
+            }
+          ]
+        }
+      },
+      "gibanje": {
+        "premor": 42,
+        "isce": "left 12, wait 0.4, right 12, wait 0.4, right 12, wait 0.4, left 12",
+        "te_vidi": "left 10, wait 0.5, right 10",
+        "te_ujame": "right 10, wait 0.5, left 10",
+        "ritem": [
+          3.0,
+          0.3
+        ]
+      }
+    },
+    "prahec": {
+      "stanja": {
+        "zacetek": {
+          "tag": "[cheerful, playful]",
+          "replike": [
+            {
+              "sl": "Bip bop! Gremo se skriválnice!",
+              "en": "Beep boop! Let's play hide and seek!"
+            },
+            {
+              "sl": "Ena, dva, tri... [short pause] Prahec že išče!",
+              "en": "One, two, three... [short pause] ready or not, here I come!"
+            }
+          ]
+        },
+        "isce": {
+          "tag": "[curious, playful]",
+          "replike": [
+            {
+              "sl": "Hmm... [short pause] Kje pa si?",
+              "en": "Hmm... [short pause] Where could you be?"
+            },
+            {
+              "sl": "Tukaj te ni. [short pause] Tam pa tudi ne! [giggles]",
+              "en": "Not here. [short pause] Not there either! [giggles]"
+            },
+            {
+              "sl": "Moja kolésca so na sledi! Brum, brum!",
+              "en": "My little wheels are on your trail! Vroom, vroom!"
+            },
+            {
+              "sl": "Vau, to je pa res dobro skrivalíšče!",
+              "en": "Wow, that is a really good hiding place!"
+            },
+            {
+              "sl": "[giggles] Slišim hihitánje! Kdo je to?",
+              "en": "[giggles] I hear giggling! Who is that?"
+            }
+          ]
+        },
+        "te_vidi": {
+          "tag": "[excited, happy]",
+          "replike": [
+            {
+              "sl": "Aha! [giggles] Vidim te!",
+              "en": "Aha! [giggles] I see you!"
+            },
+            {
+              "sl": "Ku-ku! Tukaj si!",
+              "en": "Peekaboo! There you are!"
+            }
+          ]
+        },
+        "te_izgubi": {
+          "tag": "[surprised, playful]",
+          "replike": [
+            {
+              "sl": "Ojoj! Kam pa zdaj?",
+              "en": "Uh-oh! Where did you go?"
+            },
+            {
+              "sl": "Uf, kako hítre noge! Počákaj me!",
+              "en": "Wow, such fast feet! Wait for me!"
+            }
+          ]
+        },
+        "te_ujame": {
+          "tag": "[excited, happy]",
+          "replike": [
+            {
+              "sl": "Ujel sem te! [giggles] Še enkrat?",
+              "en": "Got you! [giggles] Again?"
+            },
+            {
+              "sl": "Juhu! To je bila super ígra! Pétka!",
+              "en": "Yay! That was a great game! High five!"
+            }
+          ]
+        }
+      },
+      "gibanje": {
+        "premor": 30,
+        "isce": "left 20, right 40, left 20",
+        "te_vidi": "left 10, right 20, left 10",
+        "te_ujame": "right 10, left 20, right 10",
+        "ritem": [
+          2.0,
+          0.35
+        ],
+        "blizina": 0.22
+      }
+    }
+  }
+}

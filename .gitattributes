@@ -1,0 +1,5 @@
+*.patch -text -whitespace
+*.go text eol=lf
+*.py text eol=lf
+hunt_voice/**/*.wav binary
+/tests export-ignore

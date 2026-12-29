@@ -1,0 +1,7 @@
+{
+  "ip": "<LAN IPv4>",
+  "token": "<32 hex digits>",
+  "did": "<decimal device ID>",
+  "model": "xiaomi.vacuum.ov21gl",
+  "server": "<region code>"
+}

@@ -1,0 +1,453 @@
+diff --git a/internal/streams/play.go b/internal/streams/play.go
+index aae4d78..897b94c 100644
+--- a/internal/streams/play.go
++++ b/internal/streams/play.go
+@@ -48,6 +48,7 @@ func (s *Stream) Play(urlOrProd any) error {
+ 
+ 		go func() {
+ 			_ = src.Start()
++			_ = src.Stop()
+ 			s.RemoveProducer(src)
+ 		}()
+ 
+diff --git a/pkg/core/track.go b/pkg/core/track.go
+index f6f50ee..e37683f 100644
+--- a/pkg/core/track.go
++++ b/pkg/core/track.go
+@@ -94,6 +94,11 @@ func NewSender(media *Media, codec *Codec) *Sender {
+ 		bufSize = 128
+ 	}
+ 
++	return NewBufferedSender(media, codec, bufSize)
++}
++
++// NewBufferedSender lets short prerecorded talkback clips queue during speaker setup.
++func NewBufferedSender(media *Media, codec *Codec, bufSize uint16) *Sender {
+ 	buf := make(chan *Packet, bufSize)
+ 	s := &Sender{
+ 		Node:  Node{id: NewID(), Codec: codec},
+diff --git a/pkg/xiaomi/miss/backchannel.go b/pkg/xiaomi/miss/backchannel.go
+index c6eab8d..7789e5c 100644
+--- a/pkg/xiaomi/miss/backchannel.go
++++ b/pkg/xiaomi/miss/backchannel.go
+@@ -10,6 +10,9 @@ import (
+ )
+ 
+ func (p *Producer) AddTrack(media *core.Media, _ *core.Codec, track *core.Receiver) error {
++	if p.client.ready != nil {
++		return p.vacuumAudio(media, track)
++	}
+ 	if err := p.client.StartSpeaker(); err != nil {
+ 		return err
+ 	}
+diff --git a/pkg/xiaomi/miss/client.go b/pkg/xiaomi/miss/client.go
+index 896a1dc..d715743 100644
+--- a/pkg/xiaomi/miss/client.go
++++ b/pkg/xiaomi/miss/client.go
+@@ -8,6 +8,7 @@ import (
+ 	"fmt"
+ 	"net"
+ 	"net/url"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"github.com/AlexxIT/go2rtc/pkg/tutk"
+@@ -76,6 +77,9 @@ func NewClient(rawURL string) (*Client, error) {
+ }
+ 
+ type Client struct {
++	ready         chan bool
++	intercomFlags atomic.Uint32
++	seq           atomic.Uint32
+ 	Conn
+ 	key    []byte
+ 	model  string
+@@ -246,6 +250,15 @@ func (c *Client) ReadPacket() (*Packet, error) {
+ 		return nil, fmt.Errorf("miss: packet header too small")
+ 	}
+ 
++	codec := binary.LittleEndian.Uint32(hdr[4:])
++	if c.model == "xiaomi.vacuum.ov21gl" {
++		if codec == codecH264 || codec == codecH265 {
++			c.intercomFlags.Store(binary.LittleEndian.Uint32(hdr[12:]) & (63 << 21))
++		} else if c.ready != nil {
++			// Call setup can enable return audio. Drop it before decoding.
++			return &Packet{}, nil
++		}
++	}
+ 	payload, err = crypto.Decode(payload, c.key)
+ 	if err != nil {
+ 		return nil, err
+@@ -284,6 +297,10 @@ func (c *Client) WriteAudio(codecID uint32, payload []byte) error {
+ 	header := make([]byte, hdrSize)
+ 	binary.LittleEndian.PutUint32(header, n)
+ 	binary.LittleEndian.PutUint32(header[4:], codecID)
++	if c.ready != nil {
++		binary.LittleEndian.PutUint32(header[12:], c.intercomFlags.Load())
++		binary.LittleEndian.PutUint32(header[8:], c.seq.Add(1)-1)
++	}
+ 	binary.LittleEndian.PutUint64(header[16:], uint64(time.Now().UnixMilli())) // not really necessary
+ 	return c.Conn.WritePacket(header, payload)
+ }
+diff --git a/pkg/xiaomi/miss/cs2/conn.go b/pkg/xiaomi/miss/cs2/conn.go
+index 9993073..db84678 100644
+--- a/pkg/xiaomi/miss/cs2/conn.go
++++ b/pkg/xiaomi/miss/cs2/conn.go
+@@ -277,24 +277,30 @@ func (c *Conn) ReadPacket() (hdr, payload []byte, err error) {
+ }
+ 
+ func (c *Conn) WritePacket(hdr, payload []byte) error {
+-	const offset = 12
+-
+-	n := hdrSize + uint32(len(payload))
+-	req := make([]byte, n+offset)
+-	req[0] = magic
+-	req[1] = msgDrw
+-	binary.BigEndian.PutUint16(req[2:], uint16(n+8))
+-
+-	req[4] = magicDrw
+-	req[5] = 3 // channel
+-	binary.BigEndian.PutUint16(req[6:], c.seqCh3)
+-	c.seqCh3++
+-	binary.BigEndian.PutUint32(req[8:], n)
+-	copy(req[offset:], hdr)
+-	copy(req[offset+hdrSize:], payload)
+-
+-	_, err := c.Conn.Write(req)
+-	return err
++	if len(hdr) != hdrSize {
++		return fmt.Errorf("invalid media header")
++	}
++	prefix := binary.BigEndian.AppendUint32(nil, uint32(len(hdr)+len(payload)))
++	parts := [][]byte{prefix, hdr, payload}
++	if os.Getenv("VACUUM_SPLIT_AUDIO") != "1" {
++		parts = [][]byte{bytes.Join(parts, nil)}
++	}
++	for _, part := range parts {
++		req := make([]byte, 8+len(part))
++		req[0], req[1], req[4], req[5] = magic, msgDrw, magicDrw, 3
++		binary.BigEndian.PutUint16(req[2:], uint16(len(part)+4))
++		binary.BigEndian.PutUint16(req[6:], c.seqCh3)
++		c.seqCh3++
++		copy(req[8:], part)
++		n, err := c.Conn.Write(req)
++		if err != nil {
++			return err
++		}
++		if n != len(req) {
++			return io.ErrShortWrite
++		}
++	}
++	return nil
+ }
+ 
+ func marshalCmd(channel byte, seq uint16, cmd uint32, payload []byte) []byte {
+diff --git a/pkg/xiaomi/miss/opus_windows.go b/pkg/xiaomi/miss/opus_windows.go
+new file mode 100644
+index 0000000..f3f1de3
+--- /dev/null
++++ b/pkg/xiaomi/miss/opus_windows.go
+@@ -0,0 +1,53 @@
++package miss
++
++import (
++	"fmt"
++	"path/filepath"
++	"syscall"
++	"unsafe"
++)
++
++// Use the libopus DLL bundled with the local Windows PyAV install.
++type opusEncoder struct {
++	dll               *syscall.DLL
++	state             uintptr
++	encodeFn, destroy *syscall.Proc
++}
++
++func newOpusEncoder(path string) (*opusEncoder, error) {
++	if !filepath.IsAbs(path) {
++		return nil, fmt.Errorf("expected absolute Opus library path")
++	}
++	dll, err := syscall.LoadDLL(path)
++	if err != nil {
++		return nil, err
++	}
++	e := &opusEncoder{dll: dll}
++	create, err := dll.FindProc("opus_encoder_create")
++	if err == nil {
++		e.encodeFn, err = dll.FindProc("opus_encode")
++	}
++	if err == nil {
++		e.destroy, err = dll.FindProc("opus_encoder_destroy")
++	}
++	if err != nil {
++		dll.Release()
++		return nil, err
++	}
++	var status int32
++	e.state, _, _ = create.Call(16000, 1, 2048, uintptr(unsafe.Pointer(&status))) // OPUS_APPLICATION_VOIP
++	if e.state == 0 {
++		dll.Release()
++		return nil, fmt.Errorf("Opus initialization: %d", status)
++	}
++	return e, nil
++}
++func (e *opusEncoder) encode(pcm []byte) []byte {
++	data := make([]byte, 1275)
++	n, _, _ := e.encodeFn.Call(e.state, uintptr(unsafe.Pointer(&pcm[0])), uintptr(len(pcm)/2), uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
++	if n > uintptr(len(data)) {
++		return nil
++	}
++	return data[:n]
++}
++func (e *opusEncoder) close() { e.destroy.Call(e.state); e.dll.Release() }
+diff --git a/pkg/xiaomi/miss/producer.go b/pkg/xiaomi/miss/producer.go
+index a98808d..6b38f28 100644
+--- a/pkg/xiaomi/miss/producer.go
++++ b/pkg/xiaomi/miss/producer.go
+@@ -38,6 +38,23 @@ func Dial(rawURL string) (core.Producer, error) {
+ 		return nil, err
+ 	}
+ 
++	// Some robot vacuums have a speaker, but never send sound from the microphone.
++	if query.Get("speaker") != "" {
++		if client.model == "xiaomi.vacuum.ov21gl" {
++			client.ready = make(chan bool, 1)
++			go client.readSpeakerStatus()
++		}
++		medias = append(medias, &core.Media{
++			Kind:      core.KindAudio,
++			Direction: core.DirectionSendonly,
++			Codecs: []*core.Codec{
++				{Name: core.CodecPCML, ClockRate: 16000},
++				{Name: core.CodecPCML, ClockRate: 8000},
++				{Name: core.CodecPCMA, ClockRate: 8000},
++			},
++		})
++	}
++
+ 	return &Producer{
+ 		Connection: core.Connection{
+ 			ID:         core.NewID(),
+diff --git a/pkg/xiaomi/miss/vacuum.go b/pkg/xiaomi/miss/vacuum.go
+new file mode 100644
+index 0000000..5d97a0e
+--- /dev/null
++++ b/pkg/xiaomi/miss/vacuum.go
+@@ -0,0 +1,216 @@
++package miss
++
++import (
++	"bytes"
++	"encoding/binary"
++	"fmt"
++	"github.com/AlexxIT/go2rtc/pkg/aac"
++	"os"
++	"time"
++
++	"github.com/AlexxIT/go2rtc/pkg/core"
++	"github.com/AlexxIT/go2rtc/pkg/xiaomi/crypto"
++	"github.com/pion/rtp"
++)
++
++func (c *Client) readSpeakerStatus() {
++	for {
++		cmd, b, err := c.Conn.ReadCommand()
++		if err != nil {
++			return
++		}
++		if cmd == cmdEncoded || cmd == 0x01100000 {
++			b, err = crypto.Decode(b, c.key)
++			if err != nil || len(b) < 4 {
++				continue
++			}
++			cmd = binary.BigEndian.Uint32(b)
++			b = b[4:]
++		}
++		if cmd == cmdSpeakerStartRes || cmd == 0x07010000 {
++			good := bytes.Equal(b, []byte{0, 0, 0, 0}) || string(bytes.TrimRight(b, "\x00")) == "0"
++			select {
++			case c.ready <- good:
++			default:
++			}
++		}
++	}
++}
++
++func (c *Client) stopSpeaker() {
++	err := c.WriteCommand(append(binary.BigEndian.AppendUint32(nil, cmdSpeakerStop), []byte("{\"speakerStop\":1}")...))
++	if os.Getenv("VACUUM_CALL_AUDIO") == "1" {
++		if e := c.WriteCommand(binary.BigEndian.AppendUint32(nil, cmdAudioStop)); e != nil {
++			err = e
++		}
++	}
++	fmt.Fprintln(os.Stderr, "voice-stat stop sent", err == nil)
++}
++
++func (p *Producer) vacuumAudio(media *core.Media, track *core.Receiver) error {
++	c := p.client
++	rate := int(track.Codec.ClockRate)
++	codec := uint32(codecPCMA)
++	if track.Codec.Name == core.CodecPCML {
++		codec = codecPCM
++		rate *= 2
++	} else if track.Codec.Name != core.CodecPCMA {
++		return fmt.Errorf("unsupported speaker format")
++	}
++	if rate != 8000 && rate != 16000 && rate != 32000 {
++		return fmt.Errorf("unsupported rate")
++	}
++	var encoder *aac.Encoder
++	var adts []byte
++	var op *opusEncoder
++	ms := 20
++	if os.Getenv("VACUUM_OPUS_MS") == "40" {
++		ms = 40
++	}
++	if codec == codecPCM && rate == 32000 {
++		var err error
++		if path := os.Getenv("VACUUM_OPUS_DLL"); path != "" {
++			op, err = newOpusEncoder(path)
++			if err != nil {
++				return err
++			}
++			defer func() {
++				if op != nil {
++					op.close()
++				}
++			}()
++			codec = codecOPUS
++		} else {
++			encoder, err = aac.NewEncoder(16000, 1, 32000)
++			if err != nil {
++				return err
++			}
++			codec = 1030 // hypothesis from MIStream's AAC branch
++			if os.Getenv("VACUUM_AAC_FRAME") != "raw" {
++				adts = aac.CodecToADTS(&core.Codec{FmtpLine: fmt.Sprintf("config=%x;", encoder.Config())})
++				if len(adts) != aac.ADTSHeaderSize {
++					return fmt.Errorf("invalid AAC config")
++				}
++			}
++		}
++	}
++	select {
++	case <-c.ready:
++	default:
++	}
++	start := time.Now()
++	if err := c.WriteCommand(append(binary.BigEndian.AppendUint32(nil, cmdSpeakerStartReq), []byte("{\"speakerStart\":1}")...)); err != nil {
++		return err
++	}
++	if os.Getenv("VACUUM_CALL_AUDIO") == "1" {
++		if err := c.StartAudio(); err != nil {
++			c.stopSpeaker()
++			return err
++		}
++	}
++	fmt.Fprintln(os.Stderr, "voice-stat channel", c.intercomFlags.Load()>>21)
++	select {
++	case ok := <-c.ready:
++		if !ok {
++			c.stopSpeaker()
++			return fmt.Errorf("speaker refused")
++		}
++	case <-time.After(2 * time.Second):
++		c.stopSpeaker()
++		return fmt.Errorf("speaker acknowledgment timeout")
++	}
++	fmt.Fprintln(os.Stderr, "voice-stat ready", time.Since(start), codec, rate)
++	sender := core.NewBufferedSender(media, track.Codec, 2048)
++	size := rate / 50
++	var buf []byte
++	var next time.Time
++	failed := false
++	total := 0
++	interval := 20 * time.Millisecond
++	if encoder != nil {
++		size = 2 * aac.AUTime
++		interval = 64 * time.Millisecond
++	}
++	speech := op
++	op = nil // sender now owns the encoder
++	if speech != nil {
++		size = 32 * ms
++		interval = time.Duration(ms) * time.Millisecond
++	}
++	send := func(frame []byte) {
++		payload := frame
++		if speech != nil {
++			payload = speech.encode(frame)
++			if len(payload) == 0 {
++				failed = true
++				fmt.Fprintln(os.Stderr, "voice-stat encode failed")
++				return
++			}
++		}
++		if encoder != nil {
++			var samples [aac.AUTime]int16
++			for i := range samples {
++				samples[i] = int16(binary.LittleEndian.Uint16(frame[i*2:]))
++			}
++			encoded, err := encoder.Encode(nil, samples[:])
++			if err != nil {
++				failed = true
++				fmt.Fprintln(os.Stderr, "voice-stat encode failed")
++				return
++			}
++			payload = encoded
++			if len(adts) > 0 {
++				payload = append(adts[:len(adts):len(adts)], encoded...)
++				aac.WriteADTSSize(payload, uint16(len(payload)))
++			}
++		}
++		time.Sleep(time.Until(next))
++		if now := time.Now(); now.After(next) {
++			next = now
++		}
++		next = next.Add(interval)
++		if err := c.WriteAudio(codec, payload); err != nil {
++			failed = true
++			fmt.Fprintln(os.Stderr, "voice-stat write failed", total, time.Since(start))
++			return
++		}
++		total += len(payload)
++		p.Send += len(payload)
++	}
++	sender.Handler = func(pkt *rtp.Packet) {
++		if failed {
++			return
++		}
++		buf = append(buf, pkt.Payload...)
++		for len(buf) >= size && !failed {
++			send(buf[:size])
++			buf = buf[size:]
++		}
++	}
++	sender.HandleRTP(track)
++	p.Senders = append(p.Senders, sender)
++	go func() {
++		// Receiver.Close detaches child nodes but doesn't close their sender queues.
++		for sender.HasParent() {
++			time.Sleep(20 * time.Millisecond)
++		}
++		sender.Close()
++		sender.Wait()
++		if speech != nil {
++			defer speech.close()
++		}
++		if (encoder != nil || speech != nil) && !failed {
++			if len(buf) > 0 {
++				send(append(buf, make([]byte, size-len(buf))...))
++			}
++			if total > 0 && !failed {
++				send(make([]byte, size))
++			} // flush encoder delay
++		}
++		time.Sleep(time.Until(next))
++		fmt.Fprintln(os.Stderr, "voice-stat sent", total, time.Since(start))
++		fmt.Fprintln(os.Stderr, "voice-stat drops", sender.Drops)
++		c.stopSpeaker()
++	}()
++	return nil
++}

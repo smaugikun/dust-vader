@@ -1,0 +1,235 @@
+diff --git a/pkg/xiaomi/miss/cs2/conn_test.go b/pkg/xiaomi/miss/cs2/conn_test.go
+index 54c20de..bfb5a7f 100644
+--- a/pkg/xiaomi/miss/cs2/conn_test.go
++++ b/pkg/xiaomi/miss/cs2/conn_test.go
+@@ -161,3 +161,39 @@ func TestWorkerKnownChannelUDP(t *testing.T) {
+ 		t.Fatalf("got = %x, want %x", got, want)
+ 	}
+ }
++
++func TestAudioParts(t *testing.T) {
++	for _, mode := range []string{"0", "1"} {
++		t.Setenv("VACUUM_SPLIT_AUDIO", mode)
++		a, b := net.Pipe()
++		defer a.Close()
++		defer b.Close()
++		c := &Conn{Conn: a}
++		ch := newDataChannel(10, 2)
++		header := bytes.Repeat([]byte{7}, 32)
++		payload := bytes.Repeat([]byte{9}, 234)
++		done := make(chan error, 1)
++		go func() { done <- c.WritePacket(header, payload) }()
++		n := 1
++		if mode == "1" {
++			n = 3
++		}
++		for i := range n {
++			buf := make([]byte, 500)
++			k, err := b.Read(buf)
++			if err != nil || k < 8 || buf[5] != 3 || binary.BigEndian.Uint16(buf[6:]) != uint16(i) {
++				t.Fatal(k, err)
++			}
++			if _, err := ch.PushSeq(uint16(i), buf[8:k]); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if err := <-done; err != nil {
++			t.Fatal(err)
++		}
++		result, ok := ch.Pop()
++		if !ok || !bytes.Equal(result, append(header, payload...)) {
++			t.Fatal("reassembly")
++		}
++	}
++}
+diff --git a/pkg/xiaomi/miss/vacuum_test.go b/pkg/xiaomi/miss/vacuum_test.go
+new file mode 100644
+index 0000000..2cf2e9d
+--- /dev/null
++++ b/pkg/xiaomi/miss/vacuum_test.go
+@@ -0,0 +1,185 @@
++package miss
++
++import (
++	"encoding/binary"
++	"github.com/AlexxIT/go2rtc/pkg/aac"
++	"github.com/AlexxIT/go2rtc/pkg/core"
++	"github.com/AlexxIT/go2rtc/pkg/xiaomi/crypto"
++	"github.com/pion/rtp"
++	"testing"
++	"time"
++)
++
++type fakeSpeaker struct {
++	Conn
++	commands   chan uint32
++	key        []byte
++	sizes      []int
++	frames     [][]byte
++	ids        []uint32
++	flags, seq []uint32
++	args       []string
++}
++
++func (s *fakeSpeaker) WriteCommand(cmd uint32, b []byte) error {
++	data, err := crypto.Decode(b, s.key)
++	if err == nil {
++		s.args = append(s.args, string(data[4:]))
++		s.commands <- binary.BigEndian.Uint32(data)
++	}
++	return err
++}
++func (s *fakeSpeaker) WritePacket(h, b []byte) error {
++	data, err := crypto.Decode(b, s.key)
++	s.flags = append(s.flags, binary.LittleEndian.Uint32(h[12:]))
++	s.seq = append(s.seq, binary.LittleEndian.Uint32(h[8:]))
++	s.frames = append(s.frames, data)
++	s.ids = append(s.ids, binary.LittleEndian.Uint32(h[4:]))
++	s.sizes = append(s.sizes, len(data))
++	return err
++}
++func TestSpeaker(t *testing.T) {
++	for _, name := range []string{core.CodecPCMA, core.CodecPCML} {
++		f := &fakeSpeaker{commands: make(chan uint32, 2), key: make([]byte, 32)}
++		c := &Client{Conn: f, ready: make(chan bool, 1), key: f.key}
++		p := &Producer{client: c}
++		codec := &core.Codec{Name: name, ClockRate: 8000, Channels: 1}
++		m := &core.Media{Kind: core.KindAudio, Direction: core.DirectionSendonly, Codecs: []*core.Codec{codec}}
++		r := core.NewReceiver(m, codec)
++		result := make(chan error, 1)
++		go func() { result <- p.AddTrack(m, codec, r) }()
++		if <-f.commands != cmdSpeakerStartReq {
++			t.Fatal("missing start")
++		}
++		select {
++		case <-result:
++			t.Fatal("sent before ready")
++		case <-time.After(100 * time.Millisecond):
++		}
++		c.ready <- true
++		if err := <-result; err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 5; i++ {
++			r.WriteRTP(&rtp.Packet{Payload: make([]byte, 320)})
++		}
++		r.Close()
++		select {
++		case cmd := <-f.commands:
++			if cmd != cmdSpeakerStop {
++				t.Fatal(cmd)
++			}
++		case <-time.After(time.Second):
++			t.Fatal("missing stop")
++		}
++		expected := 160
++		if name == core.CodecPCML {
++			expected = 320
++		}
++		if len(f.sizes) != 1600/expected || f.sizes[0] != expected {
++			t.Fatal(f.sizes)
++		}
++	}
++}
++
++func TestSpeakerAAC(t *testing.T) {
++	t.Setenv("VACUUM_OPUS_DLL", "")
++	for _, mode := range []string{"adts", "raw"} {
++		t.Setenv("VACUUM_AAC_FRAME", mode)
++		f := &fakeSpeaker{commands: make(chan uint32, 2), key: make([]byte, 32)}
++		c := &Client{Conn: f, ready: make(chan bool, 1), key: f.key}
++		p := &Producer{client: c}
++		codec := &core.Codec{Name: core.CodecPCML, ClockRate: 16000, Channels: 1}
++		m := &core.Media{Kind: core.KindAudio, Direction: core.DirectionSendonly, Codecs: []*core.Codec{codec}}
++		r := core.NewReceiver(m, codec)
++		go func() {
++			if <-f.commands == cmdSpeakerStartReq {
++				c.ready <- true
++			}
++		}()
++		if err := p.AddTrack(m, codec, r); err != nil {
++			t.Fatal(err)
++		}
++		for i := range 5 {
++			b := make([]byte, 1280)
++			for j := range 640 {
++				binary.LittleEndian.PutUint16(b[2*j:], uint16(((j+i*640)%64-32)*100))
++			}
++			r.WriteRTP(&rtp.Packet{Payload: b})
++		}
++		r.Close()
++		select {
++		case cmd := <-f.commands:
++			if cmd != cmdSpeakerStop {
++				t.Fatal(cmd)
++			}
++		case <-time.After(3 * time.Second):
++			t.Fatal("stop timeout")
++		}
++		if len(f.frames) != 5 {
++			t.Fatal(len(f.frames))
++		}
++		enc, _ := aac.NewEncoder(16000, 1, 32000)
++		dec, err := aac.NewDecoder(enc.Config())
++		if err != nil {
++			t.Fatal(err)
++		}
++		peak := int16(0)
++		for i, b := range f.frames {
++			if f.ids[i] != 1030 {
++				t.Fatal("codec")
++			}
++			if mode == "adts" {
++				info := aac.ADTSToCodec(b)
++				if info == nil || info.ClockRate != 16000 || info.Channels != 1 || int(aac.ReadADTSSize(b)) != len(b) {
++					t.Fatal("header")
++				}
++				b = b[7:]
++			}
++			samples, err := dec.Decode(nil, b)
++			if err != nil {
++				t.Fatal(err)
++			}
++			for _, v := range samples {
++				if v > peak {
++					peak = v
++				}
++			}
++		}
++		if peak < 100 {
++			t.Fatal("silent")
++		}
++	}
++}
++
++func TestIntercom(t *testing.T) {
++	t.Setenv("VACUUM_OPUS_DLL", "")
++	t.Setenv("VACUUM_CALL_AUDIO", "1")
++	f := &fakeSpeaker{commands: make(chan uint32, 4), key: make([]byte, 32)}
++	c := &Client{Conn: f, ready: make(chan bool, 1), key: f.key}
++	c.intercomFlags.Store(3 << 21)
++	p := &Producer{client: c}
++	codec := &core.Codec{Name: core.CodecPCML, ClockRate: 16000, Channels: 1}
++	m := &core.Media{Kind: core.KindAudio, Direction: core.DirectionSendonly, Codecs: []*core.Codec{codec}}
++	r := core.NewReceiver(m, codec)
++	result := make(chan error, 1)
++	go func() { result <- p.AddTrack(m, codec, r) }()
++	if <-f.commands != cmdSpeakerStartReq || <-f.commands != cmdAudioStart {
++		t.Fatal("intercom order")
++	}
++	c.ready <- true
++	if err := <-result; err != nil {
++		t.Fatal(err)
++	}
++	r.WriteRTP(&rtp.Packet{Payload: make([]byte, 2048)})
++	r.Close()
++	if <-f.commands != cmdSpeakerStop || <-f.commands != cmdAudioStop {
++		t.Fatal("intercom close")
++	}
++	if f.args[0] != "{\"speakerStart\":1}" || f.args[2] != "{\"speakerStop\":1}" {
++		t.Fatal(f.args)
++	}
++	if len(f.seq) != 2 || f.seq[0] != 0 || f.seq[1] != 1 || f.flags[0] != 3<<21 {
++		t.Fatal("channel or sequence")
++	}
++}
