@@ -23,7 +23,9 @@ For Windows x64, install [Python 3.12](https://www.python.org/downloads/windows/
 4. In [Security and connection](docs/setup.md#pairing), select your Xiaomi Home region and choose **Connect vacuum**. Scan the QR code in Xiaomi Home and approve sign-in. This step checks camera access even if you only plan to drive. For multiple vacuums or local credentials, see [manual setup](docs/setup.md#multiple-vacuums-or-manual-setup).
 5. Choose **Open controller**. The app requests **100% speaker volume** each time it opens. Press **Page Down** while stopped to lower it.
 
-Next time, open PowerShell in the same folder and run `.\.venv\Scripts\python.exe drive.py`.
+Next time, run `.\.venv\Scripts\python.exe drive.py` from the same folder. To change setup before the controller starts, run `.\.venv\Scripts\python.exe security_panel.py`.
+
+**Optional downloads** start when you confirm **Build camera and speaker bridge** or **Install Hunt models** in the setup panel. With the camera and Hunt files installed, opening the controller loads the AI model onto your computer even before you press **H**.
 
 ## Driving
 
@@ -52,7 +54,7 @@ Next time, open PowerShell in the same folder and run `.\.venv\Scripts\python.ex
 Manual driving works without Go or AI models. Add only the features you want.
 
 - [Camera and speaker](docs/setup.md#camera-and-speaker) — Build the video and audio bridge once with Git and Go.
-- [Voice packs](docs/setup.md#optional-speech) — Hear Marvin, HAL 9000, HAL 9001, GLaDOS, Demon or Dusty in English or Slovenian. [Add your own voices or languages](docs/setup.md#adding-a-voice-or-language) with a folder of WAV clips.
+- [Hunt voices](docs/setup.md#optional-speech) — Choose from six English and Slovenian voices, from a weary robot to a deadpan lab assistant. Your computer plays the clips through the vacuum without changing its installed voice. [Add your own voices or languages](docs/setup.md#adding-a-voice-or-language) with a folder of WAV clips.
 - [Hunt](docs/setup.md#hunt) — The vacuum uses a camera, person detection, depth estimates and a local vision model to search for people. Choose **Install Hunt models** to set up Qwen3.5 9B, YOLOX-S and Depth Anything V2 Small. Dust Vader runs Qwen locally with llama.cpp. [Select another model](docs/setup.md#model-settings) from the desktop setup panel.
 
 Forward and Hunt can both take the vacuum off the dock. Stay nearby, block access to stairs and keep the path clear. Camera and depth estimates can be wrong.

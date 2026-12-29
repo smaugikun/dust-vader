@@ -165,11 +165,14 @@ class Panel:
         self.status.pack(anchor="w")
         self.picture = ttk.Label(body)
         self.picture.pack()
+        # Reserve the full status line even when a short message is showing.
+        root.update_idletasks()
+        root.minsize(max(root.winfo_reqwidth(), 454), 1)
 
     def speech_label(self):
         if self.recorded:
-            return "Speech: character voices  |  Use native test only"
-        return "Speech: native test only  |  Use character voices"
+            return "Hunt voices on  |  Use Xiaomi preview only"
+        return "Hunt voices off  |  Use character voices"
 
     def speech(self):
         try:
@@ -180,8 +183,8 @@ class Panel:
         self.recorded = not self.recorded
         self.speech_button.configure(text=self.speech_label())
         self.status.configure(text=(
-            "Character voices need a live camera connection. Press T while stopped to hear a sample."
-            if self.recorded else "Hunt speech is off. T plays the installed Xiaomi preview."
+            "The computer plays Hunt lines through the camera bridge. Press T while stopped to preview."
+            if self.recorded else "Hunt speech is off. Press T while stopped to hear the voice installed on the vacuum."
         ))
 
     def bridge(self):

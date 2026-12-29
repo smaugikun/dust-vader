@@ -89,7 +89,7 @@ The installer uses the go2rtc revision listed in [downloads.json](../downloads.j
 
 ## Optional speech
 
-During Hunt, the vacuum can speak as **Marvin**, **HAL 9000**, **HAL 9001**, **GLaDOS**, **Demon** or **Dusty**. Each character has prerecorded English and Slovenian lines for starting a game, searching, spotting someone, losing sight of them and catching up. The app plays these clips through the vacuum’s speaker. You don’t need to record anything.
+**Use character voices** lets the computer play prerecorded lines through the vacuum’s speaker during Hunt. Six voices include English and Slovenian lines for starting, searching, spotting someone, losing sight of them and catching up. This setting leaves the vacuum’s built-in cleaning and charging announcements unchanged.
 
 1. In **Security and connection**, choose **Use character voices**.
 2. Choose **Open controller** and wait for a live picture. The [camera bridge](#camera-and-speaker) also carries the audio.
@@ -105,7 +105,7 @@ During Hunt, the vacuum can speak as **Marvin**, **HAL 9000**, **HAL 9001**, **G
 
 The browser also offers these controls under **Voice and volume**. To switch between character voices and the Xiaomi preview there, stop the vacuum first and keep the camera connected.
 
-The speech button shows the current setting on the left and the action on the right. Choose **Use native test only** to turn off character voices and restore the default **T** preview of the vacuum’s installed Xiaomi voice.
+The speech button shows the current setting on the left and the action on the right. Choose **Use Xiaomi preview only** to turn off Hunt lines. Pressing **T** then plays a sample of the voice already installed on the vacuum.
 
 <details>
 <summary>See the connection panel with character voices enabled</summary>
@@ -144,7 +144,7 @@ Save each clip as **16-bit mono PCM WAV**, preferably at **16 kHz**. Name it `ev
 
 Restart the desktop controller, choose the voice with **V**, the language with **L** and preview it with **T**. A single matching clip is enough. Unrecorded events stay silent. There is no script, subtitle file or movement profile to edit. Use only audio you have permission to use.
 
-HAL 9000 and HAL 9001 have independent `hal9000` and `hal9001` folders. Their Slovenian clips are identical copies. Replacing one pack leaves the other intact.
+Each voice has its own folder. Even when two packs share the same spoken lines, replacing clips in one leaves the other intact.
 
 ## Hunt
 
@@ -166,7 +166,7 @@ Wait for the model to load, a live picture and an idle or docked vacuum with **m
 
 ### Sighting and recovery
 
-Patrol checks possible sightings, searches nearby rooms and looks back toward the last place it saw someone. It cannot identify a particular person.
+Hunt checks possible sightings, searches nearby rooms and looks back toward the last place it saw someone. It cannot identify a particular person.
 
 For room guidance, finish mapping and name your rooms in Xiaomi Home. Select the correct floor before launching the controller. At startup Dust Vader tries to retrieve and verify the active floor from Xiaomi. If verification fails, Hunt may continue using the camera without map boundaries. Restart after changing floors.
 
