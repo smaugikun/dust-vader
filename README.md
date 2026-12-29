@@ -20,7 +20,7 @@ For Windows x64, install [Python 3.12](https://www.python.org/downloads/windows/
    .\.venv\Scripts\python.exe security_panel.py
    ```
 
-4. Select your Xiaomi Home region and choose **Connect vacuum**. Scan the QR code in Xiaomi Home and approve sign-in. This step checks camera access even if you only plan to drive. See [pairing](docs/setup.md#pairing) if you have multiple vacuums or use local credentials.
+4. In [Security and connection](docs/setup.md#pairing), select your Xiaomi Home region and choose **Connect vacuum**. Scan the QR code in Xiaomi Home and approve sign-in. This step checks camera access even if you only plan to drive. For multiple vacuums or local credentials, see [manual setup](docs/setup.md#multiple-vacuums-or-manual-setup).
 5. Choose **Open controller**. The app requests **100% speaker volume** each time it opens. Press **Page Down** while stopped to lower it.
 
 Next time, open PowerShell in the same folder and run `.\.venv\Scripts\python.exe drive.py`.

@@ -43,6 +43,12 @@ After pairing, launch with `.venv/bin/python drive.py`. In the Windows commands 
 3. Choose the server region used by your Xiaomi Home account, such as `de` for Europe, `us` for the US or `cn` for mainland China. Select **Connect vacuum** and use Xiaomi Home to scan and approve the QR code. Close the panel to cancel.
 4. Wait for verification to finish. The app checks the selected vacuum on your network before saving the connection. Choose **Open controller**.
 
+| Before pairing | After verification |
+| :---: | :---: |
+| [![Security and connection with the region selector and Connect vacuum button](security-pairing.png)](security-pairing.png) | [![Security and connection with the saved region locked and Refresh token and camera available](security-connected.png)](security-connected.png) |
+
+*These Windows screenshots use a simulated connection. Select either image to enlarge it.*
+
 **Already paired?** After reconnecting the vacuum to Wi-Fi, use **Refresh token and camera** with the original account. A failed refresh leaves the saved connection intact. If you need to reset Wi-Fi, **Reset Wi-Fi** opens instructions for the steps you perform on the vacuum and phone.
 
 ### Multiple vacuums or manual setup
@@ -85,7 +91,14 @@ The default **T** preview plays the vacuum’s installed Xiaomi voice. To use th
 | N | Recorded speech during Hunt |
 | Page Up / Page Down | Speaker volume in ten-point steps while stopped |
 
-Choose **Use native test only** in the panel to turn off recorded speech and restore the Xiaomi preview.
+The speech button shows the current setting on the left and the action on the right. When it reads **Speech: recordings**, recordings are already enabled. Choose **Use native test only** to turn them off and restore the Xiaomi preview.
+
+<details>
+<summary>See the connection panel with recordings enabled</summary>
+
+![Security and connection with recordings enabled and a reminder to press T while stopped](security-recordings.png)
+
+</details>
 
 ### Adding recordings
 
