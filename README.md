@@ -1,21 +1,18 @@
 # Dust Vader
 
-Drive a Xiaomi Robot Vacuum 5 Pro from your phone or desktop, watch the floor-level camera, or play hide-and-seek with local AI.
+Drive a **Xiaomi Robot Vacuum 5 Pro** from a keyboard, gamepad or phone. Add a live camera view, play recorded voices, or let the vacuum search for you in an experimental hide-and-seek mode called **Hunt**.
 
-- **Hunt is experimental.** Patrol checks side doors, remembers recent routes and looks where it last saw you. Pounce adds one short feint per confirmed sighting.
-- **Drive manually** with a keyboard, gamepad or [phone](docs/phone.png). No AI models are needed.
-- **Pick a voice.** Six characters have [recorded reactions](docs/setup.md#optional-speech) in English and Slovenian.
+Dust Vader runs on your computer. Your phone connects to it through a browser. The only supported vacuum is the **5 Pro** (`xiaomi.vacuum.ov21gl`).
 
-![Desktop dashboard cycling through simulated Patrol states](docs/patrol.gif)
-
-*Simulated dashboard and phone data. Only the Xiaomi Robot Vacuum 5 Pro (`xiaomi.vacuum.ov21gl`) is supported. Windows x64 has offline test coverage. Linux is untested.*
+![Dust Vader desktop controller showing a simulated Patrol session](docs/patrol.gif)
 
 ## Quick start
 
-For Windows, install [Python 3.12](https://www.python.org/downloads/windows/) with Tk and the Python launcher. Pair your vacuum in Xiaomi Home and connect your computer to the same network.
+For Windows x64, install [Python 3.12](https://www.python.org/downloads/windows/) with the Python launcher, pip and Tcl/Tk. Linux users can follow the [Ubuntu instructions](docs/setup.md#linux-desktop).
 
-1. Choose **Code → Download ZIP** on GitHub and extract the archive to a private, writable folder.
-2. Open PowerShell in the folder containing `drive.py` and run
+1. Pair the vacuum in Xiaomi Home. Connect your computer and vacuum to the same trusted local network. Have your phone ready to approve sign-in.
+2. On GitHub, choose **Code → Download ZIP**. Extract the ZIP to a private folder where you can save files.
+3. Open PowerShell in the folder containing `drive.py` and run
 
    ```powershell
    py -3.12 -m venv .venv
@@ -23,30 +20,40 @@ For Windows, install [Python 3.12](https://www.python.org/downloads/windows/) wi
    .\.venv\Scripts\python.exe security_panel.py
    ```
 
-3. Select your region, choose **Connect vacuum**, then scan and approve the QR code in Xiaomi Home.
-4. Choose **Open controller**. To drive from your phone, open the private address shown in the desktop window.
+4. Select your Xiaomi Home region and choose **Connect vacuum**. Scan the QR code in Xiaomi Home and approve sign-in. This step checks camera access even if you only plan to drive. See [pairing](docs/setup.md#pairing) if you have multiple vacuums or use local credentials.
+5. Choose **Open controller**. The app requests **100% speaker volume** each time it opens. Press **Page Down** while stopped to lower it.
 
-To launch again, run `.\.venv\Scripts\python.exe drive.py`. The app requests **100% speaker volume** at startup. The display shows the device reading or `?` when unavailable. Use Page Down while stopped to lower it.
+Next time, open PowerShell in the same folder and run `.\.venv\Scripts\python.exe drive.py`.
 
-[Add the camera and speaker](docs/setup.md#camera-and-speaker) · [Set up Hunt](docs/setup.md#hunt) · [Manual pairing](docs/setup.md#pairing) · [Troubleshooting](docs/setup.md#troubleshooting)
+## Driving
 
-## Controls
+**Space** or **Stop** requests a stop, including during Hunt or a return to the dock. Check that the vacuum has stopped. If the controller shows **NO ANSWER**, use the physical button on the vacuum immediately.
 
-| Key | Action |
+| Desktop control | Action |
 | --- | --- |
-| **Space** | **Stop** |
-| W / ↑ · A / ← · D / → | Hold to drive or turn, release to stop |
-| S / ↓ | Turn around |
-| H | Return to dock |
-| M · G | Select Patrol or Pounce · Start or stop Hunt |
-| V · L · B · N | Character · Language · Talk frequency · Hunt speech on/off |
-| T · Page Up / Down | Test sound · Adjust volume while stopped |
-| F2 · Esc | Connection settings, exit |
+| W or ↑ | Hold to drive forward. Release to stop. |
+| A or ← | Hold to turn left. |
+| D or → | Hold to turn right. |
+| S or ↓ | Turn around. The vacuum does not reverse. |
+| H | Return to the dock. |
+| M | Choose Patrol or Pounce before starting. |
+| G | Start or stop Hunt. |
+| T | Preview the voice while stopped. |
+| Page Up / Page Down | Raise or lower the volume while stopped. |
+| V, L, B, N | [Change character, language, talk frequency or Hunt speech](docs/setup.md#optional-speech). |
+| F2 | Close the controller and open connection settings. |
+| Esc | Exit the controller. |
 
-## Safety and privacy
+**Phone** — Leave the controller open and enter the private address shown on the desktop in your phone browser. Anyone on the network with that address can drive and view available video. [Phone controls and gamepads](docs/setup.md#driving-and-stopping) · [Phone screenshot](docs/phone.png)
 
-Hunt and manual forward can leave the dock. Stay nearby, block stairs and keep the path clear. **Space** requests a stop. If it is unconfirmed, use the robot’s button. Detection, clearance and room coverage are estimates.
+## Optional features
 
-Anyone with the phone page’s HTTP address can drive and view the camera. Use a trusted network and keep the address, credentials, maps and logs private. Xiaomi sign-in, camera authorization and map retrieval need internet access.
+Manual driving works without Go or AI models. Add only the features you want.
 
-[Setup and troubleshooting](docs/setup.md) | [MIT license](LICENSE) | [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Camera and speaker](docs/setup.md#camera-and-speaker) — Build the video and audio bridge once with Git and Go.
+- [Recorded voices](docs/setup.md#optional-speech) — Choose from six characters in English and Slovenian.
+- [Hunt](docs/setup.md#hunt) — Install local vision models and Ollama. Patrol searches for people. Pounce adds a short feint after a confirmed sighting.
+
+Forward and Hunt can both take the vacuum off the dock. Stay nearby, block access to stairs and keep the path clear. Camera and depth estimates can be wrong.
+
+[Setup guide](docs/setup.md) · [Troubleshooting](docs/setup.md#troubleshooting) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

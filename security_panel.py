@@ -185,7 +185,7 @@ class Panel:
 
         if messagebox.askokcancel("Camera bridge", "Install Git and Go 1.26+ first. Enable video in Xiaomi Home "
                                  "and close the phone video. Download and build go2rtc? This replaces the "
-                                 "installed bridge only after tests and a successful build."):
+                                 "installed bridge only after a successful build."):
             self._install(build, "Building the camera bridge. Keep this window open...",
                           "Bridge installed. Close phone video before opening the controller.",
                           "Build failed. Check Git, Go and docs/setup.md. Close the controller and retry.")
