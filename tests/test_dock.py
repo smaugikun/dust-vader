@@ -1,10 +1,10 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import settings
+from controller import settings
+from controller.controls import CANCEL, HOME, HUNT, STOP, TURN_AROUND
+from controller.robot import FORWARD, LEFT, NoAnswer, Refused
 from tests.controller_fixture import drive
-from controls import CANCEL, HOME, HUNT, STOP, TURN_AROUND
-from robot import FORWARD, LEFT, NoAnswer, Refused
 
 GO = {FORWARD: 1.0}
 CHARGED, BUSY, IDLE, REMOTE = 9, 14, 1, 8
@@ -60,6 +60,21 @@ class DockTests(unittest.TestCase):
 
     def roll_out(self):
         self.charging = 2
+
+    def test_hunt_waits_for_model_before_leaving(self):
+        self.follower.brain.prepare_model.return_value = False
+        self.run_for(0.5, command=HUNT)
+        self.robot.enter_remote.assert_not_called()
+        self.robot.press.assert_not_called()
+        self.follower.start.assert_not_called()
+        self.assertFalse(self.driver.mode)
+
+    def test_model_exit_stops_departure(self):
+        self.run_for(0.5, command=HUNT)
+        self.follower.brain.model_ready = False
+        self.run_for(0.2)
+        self.assertFalse(self.driver.mode)
+        self.assertFalse(self.robot.held)
 
     def test_departure_has_no_overlay_before_follower_starts(self):
         self.run_for(0.5, command=HUNT)
@@ -124,21 +139,6 @@ class DockTests(unittest.TestCase):
         self.follower.start.assert_called_once()
         self.follower.steer.assert_called()
 
-    def test_play_mode_is_temporary_and_locked_through_departure_and_hunt(self):
-        self.assertFalse(self.driver.pounce)
-        self.driver.toggle_patrol_mode()
-        self.assertEqual(self.saved, {})
-        self.run_for(1, command=HUNT)
-        self.driver.toggle_patrol_mode()
-        self.roll_out()
-        self.run_for(3)
-        self.assertIs(self.follower.pounce, True)
-        self.driver.toggle_patrol_mode()
-        self.assertTrue(self.driver.pounce)
-        self.driver.update({}, STOP)
-        self.driver.toggle_patrol_mode()
-        self.assertFalse(self.driver.pounce)
-
     def test_driving_forward_goes_on_after_leaving(self):
         self.run_for(1, GO)
         self.assertEqual(self.driver.moving(), "leaving dock")
@@ -149,21 +149,6 @@ class DockTests(unittest.TestCase):
         self.assertEqual((self.driver.driving, self.robot.held), (True, [FORWARD]))
         self.run_for(0.2, {LEFT: 1.0})
         self.assertIn(LEFT, self.robot.held)
-
-    def test_pounce_releases_forward_before_blocking_status_poll(self):
-        self.driver.mode = HUNT
-        self.driver.pounce = self.driver.driving = self.follower.pouncing = True
-        self.status, self.charging = REMOTE, 2
-        self.follower.steer.return_value = FORWARD
-        self.driver.update({})
-        self.robot.get.assert_not_called()
-        self.assertIn(FORWARD, self.robot.held)
-        self.follower.steer.return_value = None
-        self.follower.pouncing = False
-        self.robot.lift.side_effect = self.robot.held.remove
-        self.driver.update({})
-        self.robot.get.assert_called_once()
-        self.assertFalse(self.robot.held)
 
     def test_does_not_turn_while_leaving(self):
         self.run_for(1, {FORWARD: 1.0, LEFT: 1.0})

@@ -2,9 +2,9 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from brain import Place, Way
-from exploration import Search, room_inventory
-from robot import RobotError
+from controller.robot import RobotError
+from hunt.brain import Place, Way
+from hunt.exploration import Search, room_inventory
 
 HERE = Place(0, 0, 0)
 FLOOR = Way(90, 3, "", "", False)

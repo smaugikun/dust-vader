@@ -1,9 +1,9 @@
-import unittest
 import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import settings
+from controller import settings
 from tests.controller_fixture import HUNT, STATUS_IDLE, STATUSES_GOING_HOME, Driver
 
 

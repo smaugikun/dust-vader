@@ -3,22 +3,78 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-import mind
-from brain import Brain
-from camera import Camera
-from follow import Finder, Person
-from mind import Mind
+from controller.camera import Camera
+from hunt import mind
+from hunt.brain import Brain
+from hunt.follow import Finder, Person
+from hunt.mind import Mind
 
 
 class ModelTests(unittest.TestCase):
-    def test_only_qwen35_disables_thinking_for_short_json_answers(self):
-        for enabled in (True, False):
-            with patch.object(mind, "QWEN_35", enabled), patch.object(mind, "_call") as call:
-                call.return_value = {"message": {"content": '{"ways":[]}'}}
-                self.assertEqual(mind.ask(1, "test", {}, [], 1), {"ways": []})
-                request = call.call_args.args[3]
-                self.assertIs(request.get("think"), False if enabled else None)
-                self.assertEqual(request["options"]["temperature"], 0 if enabled else 0.7)
+    def test_request_has_image_and_required_json_fields(self):
+        schema = {"person": {"type": "boolean"}}
+        with patch.object(mind, "_call") as call:
+            call.return_value = {"choices": [{"message": {"content": '{"person":false}'}}]}
+            self.assertEqual(mind.ask(1, "test", schema, [b"abc"], 1), {"person": False})
+            port, method, path, request, timeout = call.call_args.args
+            self.assertEqual((port, method, path, timeout), (1, "POST", "/v1/chat/completions", 1))
+            self.assertEqual(request["response_format"]["schema"]["required"], ["person"])
+            content = request["messages"][0]["content"]
+            self.assertEqual(content[0]["image_url"]["url"], "data:image/jpeg;base64,YWJj")
+            self.assertEqual(content[1]["text"], "test")
+
+    def test_invalid_person_answers_are_rejected(self):
+        for result in ('{"person":"false"}', '{}', 'true', 'invalid'):
+            with self.subTest(result=result), patch.object(mind, "_call") as call:
+                call.return_value = {"choices": [{"message": {"content": result}}]}
+                with self.assertRaises(ValueError):
+                    mind.ask(1, "test", {"person": {"type": "boolean"}}, [], 1)
+
+    def test_automatic_launch_falls_back_but_manual_choice_is_respected(self):
+        worker = Mind(Mock())
+        self.addCleanup(worker.stop)
+        self.enterContext(patch.object(mind, "CUDA_RUNTIME", Mock()))
+        for device, launches in (("auto", ["CUDA0", "auto"]), ("Vulkan0", ["Vulkan0"]), ("cpu", ["cpu"])):
+            with (
+                self.subTest(device=device),
+                patch.object(mind, "model_device", return_value=device),
+                patch.object(worker, "_launch") as launch,
+            ):
+                if device == "auto":
+                    launch.side_effect = [OSError(), None]
+                worker.start()
+                self.assertEqual([entry.args[0] for entry in launch.call_args_list], launches)
+
+    def test_warmup_failure_falls_back_once_and_never_restarts_after_stop(self):
+        worker = Mind(Mock())
+        self.addCleanup(worker.stop)
+        worker._server = Mock()
+        worker._server.poll.return_value = 1
+        stopped = worker._stopping
+        with patch.object(worker, "_launch") as launch:
+            worker._wake_up(1, stopped, fallback=True)
+            launch.assert_called_once_with("auto")
+            self.assertFalse(worker.ready)
+            self.assertFalse(worker.failed)
+            self.assertTrue(stopped.is_set())
+            worker._wake_up(1, stopped, fallback=True)
+            worker._wake_up(2, worker._stopping)
+            self.assertTrue(worker.failed)
+            launch.assert_called_once()
+
+    def test_server_readiness_requires_a_successful_image_request(self):
+        worker = Mind(Mock())
+        worker._server = Mock()
+        worker._server.poll.return_value = None
+        stopping = Mock()
+        stopping.wait.return_value = False
+        stopping.is_set.return_value = False
+        with patch.object(mind, "_call", side_effect=[ConnectionError(), {}]), patch.object(mind, "ask") as ask:
+            worker._wake_up(1, stopping)
+            self.assertTrue(worker.ready)
+            self.assertTrue(ask.call_args.args[3][0].startswith(b"\xff\xd8"))
+        worker.stop()
+        self.assertFalse(worker.ready)
 
 
 class QuestionTests(unittest.TestCase):
@@ -33,7 +89,7 @@ class QuestionTests(unittest.TestCase):
                 self.release.wait(5)
             return {"asked": question}
 
-        self.enterContext(patch("mind.ask", side_effect=answer))
+        self.enterContext(patch("hunt.mind.ask", side_effect=answer))
         self.addCleanup(self.release.set)
         self.mind = Mind(Mock())
         self.addCleanup(self.mind.stop)
@@ -53,7 +109,7 @@ class QuestionTests(unittest.TestCase):
                 processed.set()
             return [Person(0, 0.1, 0.6, 0.9, taken)]
 
-        with patch("follow.VisionModel"), patch("follow.find_people", side_effect=detect) as detection:
+        with patch("hunt.follow.VisionModel"), patch("hunt.follow.find_people", side_effect=detect) as detection:
             finder = Finder(camera, Mock())
             stop = threading.Event()
             worker = threading.Thread(target=finder._look, args=(stop,))
@@ -113,7 +169,8 @@ class LoadedBetweenHuntsTests(unittest.TestCase):
         return Brain(Mock(**mind), Mock(), Mock(), Mock(), Mock())
 
     def test_hunt_uses_the_model_loaded_at_startup(self):
-        brain = self.brain(failed=False, running=True)
+        brain = self.brain(failed=False, running=True, ready=True)
+        self.assertTrue(brain.prepare_model())
         brain.start()
         brain.stop()
         brain._mind.start.assert_not_called()
@@ -126,7 +183,7 @@ class LoadedBetweenHuntsTests(unittest.TestCase):
         for state in (dict(failed=True, running=True), dict(failed=False, running=False)):
             with self.subTest(**state):
                 brain = self.brain(**state)
-                brain.start()
+                brain.prepare_model()
                 brain._mind.start.assert_called_once()
 
 

@@ -1,0 +1,52 @@
+{
+  "bridge": {
+    "repository": "https://github.com/AlexxIT/go2rtc.git",
+    "revision": "085d6ab6dbccc86b41f6416ff6dd072ed557ca72"
+  },
+  "models": {
+    "yolox_s.onnx": {
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
+      "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+    },
+    "depth_anything_v2_indoor.onnx": {
+      "url": "https://huggingface.co/Rishabh12j/depth-anything-v2-metric-indoor-small-ONNX/resolve/main/onnx/model.onnx",
+      "sha256": "c030d091f7bc81d6ae984b932f69cef5a28d1056f6b3993a5cfbd28c298a7ed5"
+    }
+  },
+  "runtime": {
+    "win32": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/llama-b13799-bin-win-vulkan-x64.zip",
+      "sha256": "beb10e8a3fc3319606796edf76b3d0798a97619b5e78a48014bd33037d1eec5b"
+    },
+    "linux": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/llama-b13799-bin-ubuntu-vulkan-x64.tar.gz",
+      "sha256": "7d713a33399758cd4b4f8ab2dc699b94b9cae21ab6e6077612da8328528eff2a"
+    },
+    "linux-cudart": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/cudart-llama-b13799-bin-ubuntu-cuda-13.5-x64.tar.gz",
+      "sha256": "d54b56863bb5180493330d11b85fc13fde7878e27058f26b247ae1f82fa9b38f"
+    },
+    "win32-cudart": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
+    },
+    "linux-cuda": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/llama-b13799-bin-ubuntu-cuda-13.5-x64.tar.gz",
+      "sha256": "62d7e7147f879e0ffaac7f8befcabfe1d7a637588c846705aaa72da954f13103"
+    },
+    "win32-cuda": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13799/llama-b13799-bin-win-cuda-13.5-x64.zip",
+      "sha256": "571974aa30b8930af61d55cbd591d9906daea97d881cbbf9e3c77eb0d9ddab08"
+    }
+  },
+  "qwen": {
+    "model.gguf": {
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    },
+    "mmproj.gguf": {
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf",
+      "sha256": "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
+    }
+  }
+}

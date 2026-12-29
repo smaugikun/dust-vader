@@ -9,37 +9,32 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-import hunt_lines
-import voice
-from brain import Brain
-from tests.controller_fixture import drive
-from follow import Follower
-from hunt_lines import (
+from controller.robot import FORWARD
+from hunt.brain import Brain
+from hunt.follow import Follower
+from speech import hunt_lines, voice
+from speech.hunt_lines import (
     CAUGHT,
-    CHARACTERS,
     EVENTS,
-    LANGUAGES,
+    GAPS,
     LOST,
     SEARCH,
     SPOTTED,
     START,
-    Line,
-    Script,
-    every_line,
-    lines,
+    VoicePacks,
 )
-from manners import Manner, manner_of
-from robot import FORWARD
+from tests.controller_fixture import drive
 
-LINE = Line("marvin", "EN", SEARCH, 1, "[whispers] Test line.")
+LINE = Path("search-1.wav")
 
 
-def pretend_recorded(folder, *whole):
-    """Make empty recordings for these pairs of character and language."""
-    for character, language in whole:
-        for line in every_line(character, language):
-            line.file.parent.mkdir(parents=True, exist_ok=True)
-            line.file.touch()
+def pretend_recorded(folder, *packs):
+    for name, language in packs:
+        base = folder / name / language
+        base.mkdir(parents=True, exist_ok=True)
+        for event in EVENTS:
+            for n in (1, 2):
+                (base / f"{event}-{n}.wav").touch()
 
 
 class VoiceTests(unittest.TestCase):
@@ -50,17 +45,17 @@ class VoiceTests(unittest.TestCase):
         brain.say(SPOTTED)
         brain.say(LOST)
         say.assert_called_once_with(SPOTTED)
-        brain._spoke -= brain.manner().reaction_gap
+        brain._spoke -= GAPS["Normal"][1]
         self.assertFalse(brain.say(SEARCH))
         self.assertTrue(brain.say(LOST))
         say.assert_called_with(LOST)
 
-    def test_demon_can_react_at_each_catch_in_a_short_hunt(self):
+    def test_can_react_at_each_catch_in_a_short_hunt(self):
         say = Mock()
-        brain = Brain(Mock(), Mock(), Mock(), Mock(), say, manner=lambda: manner_of("demon"))
+        brain = Brain(Mock(), Mock(), Mock(), Mock(), say)
         brain.start()
-        brain._clock = lambda: now
         for now, event in [(0, START), (18, SPOTTED), (38, CAUGHT), (75, LOST), (97, CAUGHT)]:
+            brain._clock = Mock(return_value=now)
             self.assertTrue(brain.say(event))
             self.assertFalse(brain.say(SEARCH))
         self.assertEqual(say.call_count, 5)
@@ -94,7 +89,6 @@ class VoiceTests(unittest.TestCase):
 
     def test_chase_goes_on_while_speaking(self):
         brain = Mock(chasing=True, failed=False, faster=1.0)
-        brain.manner.return_value = Manner()
         follower = Follower(
             Mock(person=Mock(taken=9.9, x=0.0, width=0.1, bottom=0.5, score=0.9)), Mock(), brain
         )
@@ -172,7 +166,7 @@ class VoiceTests(unittest.TestCase):
             speaker.close()
 
     def test_single_opus_preview(self):
-        from camera import speaker_env
+        from controller.camera import speaker_env
 
         env = speaker_env()
         self.assertEqual(env["VACUUM_OPUS_MS"], "40")
@@ -227,24 +221,22 @@ class VoiceTests(unittest.TestCase):
 
     def test_recording_is_played(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(hunt_lines, "FOLDER", Path(folder)):
-            line = lines("demon", "SL", SPOTTED)[1]
-            line.file.parent.mkdir()
-            with wave.open(str(line.file), "wb") as out:
+            line = Path(folder) / "spotted-2.wav"
+            with wave.open(str(line), "wb") as out:
                 out.setnchannels(1)
                 out.setsampwidth(2)
                 out.setframerate(16000)
                 out.writeframes(np.full(160, 7, "<i2").tobytes())
             call, _ = self.play(line)
-        self.assertEqual(call.args[0], "Poglej me. Poglej temo.")
+        self.assertEqual(call.args[0], "spotted-2.wav")
         self.assertEqual((call.args[1].rate, list(call.args[1].values)), (16000, [7] * 160))
 
-    def test_line_without_a_recording_is_skipped_in_any_language(self):
-        with patch.object(hunt_lines, "FOLDER", Path("missing")):
-            for language in LANGUAGES:
-                line = lines("prahec", language, SPOTTED)[0]
-                call, trouble = self.play(line)
-                self.assertIsNone(call)
-                self.assertIn(line.file.name, trouble)
+    def test_missing_clip_is_skipped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            line = Path(folder) / "lost-1.wav"
+            call, trouble = self.play(line)
+            self.assertIsNone(call)
+            self.assertIn(line.name, trouble)
 
 
 class RecordingsCase(unittest.TestCase):
@@ -257,71 +249,48 @@ class RecordingsCase(unittest.TestCase):
         self.addCleanup(replaced.stop)
 
 
-class ScriptTests(RecordingsCase):
-    def test_offers_only_what_is_fully_recorded_and_keeps_preferred_language(self):
-        pretend_recorded(self.folder, ("marvin", "SL"), ("marvin", "EN"), ("glados", "SL"))
-        script = Script("marvin", "SL")
-        seen = set()
-        for _ in range(len(CHARACTERS)):
-            seen.add(script.character)
-            self.assertEqual(script.language, "SL")
-            script.next_character()
-        self.assertEqual(seen, {"marvin", "glados"})
-        marvin = Script("marvin", "SL")
-        marvin.next_language()
-        self.assertEqual(marvin.language, "EN")
+class PackTests(RecordingsCase):
+    def test_custom_folder_names_and_preferred_language(self):
+        pretend_recorded(self.folder, ("Ocean", "it-IT"), ("Ocean", "ja"), ("River", "ja"))
+        packs = VoicePacks("Ocean", "it-IT")
+        packs.next_voice()
+        self.assertEqual((packs.voice, packs.language), ("River", "ja"))
+        packs.next_voice()
+        self.assertEqual((packs.voice, packs.language), ("Ocean", "it-IT"))
+        packs.next_language()
+        self.assertEqual(packs.language, "ja")
 
-    def test_every_character_covers_every_event(self):
-        every = [line for name in CHARACTERS for language in LANGUAGES for line in every_line(name, language)]
-        own = [line for line in every if "razlicica" not in CHARACTERS[line.character]]
-        self.assertEqual(len({line.file for line in own}), len(own))
-        for name in CHARACTERS:
-            for event in EVENTS:
-                self.assertGreaterEqual(len(lines(name, "EN", event)), 2)
-        for line in every:
-            self.assertTrue(line.text)
-            self.assertNotIn("[", line.text)
-            self.assertLessEqual(len(line.text), 80)
+    def test_single_clip_and_missing_events(self):
+        folder = self.folder / "Sky" / "French"
+        folder.mkdir(parents=True)
+        for name in ("lost-3.wav", "lost-4.txt", "invalid-1.wav", "start.wav"):
+            (folder / name).touch()
+        packs = VoicePacks()
+        self.assertEqual(packs.pick(LOST), folder / "lost-3.wav")
+        self.assertEqual(packs.pick(LOST), folder / "lost-3.wav")
+        self.assertIsNone(packs.pick(SEARCH))
+        self.assertEqual(packs.pick(SEARCH, preview=True), folder / "lost-3.wav")
 
-    def test_does_not_repeat_itself(self):
-        pretend_recorded(self.folder, ("prahec", "SL"))
-        script = Script("prahec", "SL")
-        for event in (SEARCH, SPOTTED, LOST):
-            said = [script.pick(event) for _ in range(30)]
+    def test_no_immediate_repeats(self):
+        pretend_recorded(self.folder, ("dusty", "SL"))
+        packs = VoicePacks()
+        for event in EVENTS:
+            said = [packs.pick(event) for _ in range(10)]
             self.assertTrue(all(a != b for a, b in zip(said, said[1:])))
-            self.assertEqual({(line.character, line.language) for line in said}, {("prahec", "SL")})
 
-    def test_only_offers_what_is_recorded(self):
-        pretend_recorded(self.folder, ("marvin", "EN"), ("marvin", "SL"), ("glados", "EN"), ("prahec", "SL"))
-        lines("demon", "EN", SEARCH)[0].file.parent.mkdir()
-        lines("demon", "EN", SEARCH)[0].file.touch()  # one line isn't enough
-        script = Script("marvin", "SL")
-        seen = []
-        for _ in range(4):
-            seen.append((script.character, script.language))
-            script.next_character()
-        self.assertEqual(seen, [("marvin", "SL"), ("glados", "EN"), ("prahec", "SL"), ("marvin", "SL")])
+    def test_voice_packs_are_independent_and_old_choices_load(self):
+        pretend_recorded(self.folder, ("hal9000", "SL"), ("hal9001", "EN"), ("dusty", "SL"))
+        self.assertEqual(VoicePacks("prahec").voice, "dusty")
+        self.assertEqual(VoicePacks("hal").voice, "hal9000")
+        second = VoicePacks("hal9001", "SL")
+        self.assertEqual(second.language, "EN")
+        self.assertEqual(second.pick(START).parent, self.folder / "hal9001" / "EN")
 
-    def test_version_has_its_own_recordings_and_shares_the_rest(self):
-        pretend_recorded(self.folder, ("hal", "EN"), ("hal", "SL"))
-        for line in every_line("hal", "EN"):
-            line.file.with_stem(line.file.stem + "-v2").touch()
-        self.assertEqual(lines("hal", "EN", SPOTTED)[0].file.name, "hal-en-spotted-1.wav")
-        self.assertEqual(lines("hal9001", "EN", SPOTTED)[0].file.name, "hal-en-spotted-1-v2.wav")
-        self.assertEqual(lines("hal9001", "SL", SPOTTED)[0].file.name, "hal-sl-spotted-1.wav")
-        self.assertEqual(hunt_lines.recorded("hal9001"), ["EN", "SL"])
-
-    def test_language_never_changes_the_character(self):
-        pretend_recorded(self.folder, ("marvin", "EN"), ("marvin", "SL"), ("prahec", "SL"))
-        script = Script("prahec", "SL")
-        script.next_language()
-        self.assertEqual((script.character, script.language), ("prahec", "SL"))
-
-    def test_starts_without_recordings_or_with_unknown_settings(self):
-        script = Script("nobody", "DE")
-        self.assertEqual((script.character, script.language), (next(iter(CHARACTERS)), "EN"))
-        script.next_character()
-        self.assertEqual(script.language, "EN")
+    def test_empty_library_is_silent(self):
+        packs = VoicePacks("missing", "ZZ")
+        packs.next_language()
+        packs.next_voice()
+        self.assertIsNone(packs.pick(START, preview=True))
 
 
 class SwitchTests(RecordingsCase):
@@ -340,18 +309,18 @@ class SwitchTests(RecordingsCase):
                 self.assertFalse(driver.announce)
 
     def test_choice_is_kept(self):
-        pretend_recorded(self.folder, ("marvin", "EN"), ("marvin", "SL"), ("prahec", "EN"), ("prahec", "SL"))
+        pretend_recorded(self.folder, ("marvin", "EN"), ("marvin", "SL"), ("sky", "EN"), ("sky", "SL"))
         saved = {}
         with (
             patch.object(drive.settings, "load", side_effect=lambda: dict(saved)),
             patch.object(drive.settings, "save", side_effect=lambda **new: saved.update(new)),
         ):
             driver = drive.Driver(Mock(held=[]), Mock())
-            self.assertEqual((driver.script.character, driver.script.language), ("marvin", "EN"))
-            driver.switch_voice("character")
+            self.assertEqual((driver.voices.voice, driver.voices.language), ("marvin", "EN"))
+            driver.switch_voice("voice")
             driver.switch_voice("language")
-            again = drive.Driver(Mock(held=[]), Mock()).script
-        self.assertEqual((again.character, again.language), ("prahec", "SL"))
+            again = drive.Driver(Mock(held=[]), Mock()).voices
+        self.assertEqual((again.voice, again.language), ("sky", "SL"))
 
 
 if __name__ == "__main__":

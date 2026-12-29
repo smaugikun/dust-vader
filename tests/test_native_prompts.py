@@ -1,22 +1,23 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import settings
+from controller import settings
+from controller.robot import FORWARD, Robot, RobotError
 from tests.controller_fixture import HUNT, Driver
-from robot import FORWARD, RobotError
 
 
 class NativeTests(unittest.TestCase):
     def setUp(self):
-        self.robot = Mock(held=[])
-        self.robot._call.return_value = {"code": 0}
+        self.robot = Robot.__new__(Robot)
+        self.robot.held = []
+        self.robot._call = Mock(return_value={"code": 0})
         with patch.object(settings, "load", return_value={}):
             self.driver = Driver(self.robot, Mock(), Mock())
 
     def test_manual_preview_drops_repeat_presses(self):
         self.driver.native_prompt(10)
         self.robot._call.assert_called_once_with(
-            "action", {"did": "call-2-27", "siid": 2, "aiid": 27, "in": []}, timeout=1, tries=1
+            "action", {"did": "call-2-27", "siid": 2, "aiid": 27, "in": []}, 1.0, 1
         )
         self.driver.native_prompt(11)
         self.assertEqual(self.robot._call.call_count, 1)

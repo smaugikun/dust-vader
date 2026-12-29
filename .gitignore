@@ -75,6 +75,9 @@ page_key.txt.*
 *.dump
 *.bak
 !docs/phone.png
+!docs/browser.png
+!docs/pair.png
+!docs/model-settings.png
 !docs/patrol.gif
 !docs/security-pairing.png
 !docs/security-connected.png

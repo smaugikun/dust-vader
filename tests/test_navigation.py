@@ -8,12 +8,19 @@ from unittest.mock import Mock, patch
 import av
 import numpy as np
 
-from brain import Brain, Door, PersonCheck, Place, View, Way
-from eyes import SIZE, distances, opening
-from follow import POSSIBLE, Finder, Follower, Person, choose, find_people, repeated_detections
-from hunt_lines import CAUGHT, LOST, SEARCH, START
-from manners import manner_of
-from robot import FORWARD, LEFT, RIGHT
+from controller.robot import FORWARD, LEFT, RIGHT
+from hunt.brain import Brain, Door, PersonCheck, Place, View, Way
+from hunt.eyes import SIZE, distances, opening
+from hunt.follow import (
+    POSSIBLE,
+    Finder,
+    Follower,
+    Person,
+    choose,
+    find_people,
+    repeated_detections,
+)
+from speech.hunt_lines import CAUGHT, LOST, SEARCH, START
 
 
 def answer(value):
@@ -53,8 +60,8 @@ class Navigation(unittest.TestCase):
         self.b._clock = lambda: self.t
         self.b._turn_speed = 52.0
         self.b._heading = self.f._heading
-        self.crop = self.enterContext(patch("brain._close_up", return_value=b"frame"))
-        self.full_frame = self.enterContext(patch("brain.jpeg", return_value=b"full"))
+        self.crop = self.enterContext(patch("hunt.brain._close_up", return_value=b"frame"))
+        self.full_frame = self.enterContext(patch("hunt.brain.jpeg", return_value=b"full"))
 
     def person(self, width=0.1):
         self.finder.person = Person(0, width, 0.55, 0.78, self.t)
@@ -68,7 +75,7 @@ class Navigation(unittest.TestCase):
         self.assertEqual(find_people(model, frame, 10), [])
 
     def test_rejected_chair_does_not_hide_second_person(self):
-        with patch("follow.VisionModel"):
+        with patch("hunt.follow.VisionModel"):
             finder = Finder(Mock(), self.log)
         finder._hunt = self.b
         chair = Person(0, 0.45, 0.8, 0.85, self.t)
@@ -414,7 +421,6 @@ class Navigation(unittest.TestCase):
         self.b._say.assert_called_once_with(SEARCH)
 
     def test_scout_before_panorama_stops_for_person_and_hands_off_silently(self):
-        self.b.manner = lambda: manner_of("glados")
         self.assertIs(self.f.steer(self.t, 52, None), FORWARD)
         check = Future()
         self.mind.ask.return_value = check
@@ -458,7 +464,7 @@ class Navigation(unittest.TestCase):
         self.b._settle = lambda: iter(())
         check = Future()
         self.mind.ask.side_effect = [answer({"ways": []}), check]
-        with patch("brain.strip"):
+        with patch("hunt.brain.strip"):
             scan = self.b._look_around()
             self.assertIs(next(scan)[0], RIGHT)
             self.person()
@@ -471,7 +477,7 @@ class Navigation(unittest.TestCase):
     def test_panorama_keeps_six_views_but_only_queries_open_directions(self):
         self.b._settle = lambda: iter(())
         self.b._heading.at = Mock(side_effect=[0, 60, 120, 180, 240, 300, 360])
-        with patch("brain.strip"), patch("brain.still_to_turn", side_effect=[(60, 1), (0, 1)]):
+        with patch("hunt.brain.strip"), patch("hunt.brain.still_to_turn", side_effect=[(60, 1), (0, 1)]):
             scan = self.b._look_around()
             for i in range(6):
                 self.sight.free = {0: 2.0 if i % 2 else 0.3}
@@ -486,7 +492,7 @@ class Navigation(unittest.TestCase):
         self.b._settle = lambda: iter(())
         self.sight.free = {0: 0.3, 5: 0.4}
         self.mind.ask.return_value = answer({"person": True})
-        with patch("brain.strip"):
+        with patch("hunt.brain.strip"):
             scan = self.b._look_around()
             self.assertIs(next(scan)[0], RIGHT)
             self.mind.ask.assert_not_called()
@@ -525,7 +531,7 @@ class Navigation(unittest.TestCase):
     def test_freeze_stops_scan(self):
         self.b._settle = lambda: iter(())
         self.t += 1
-        with patch("brain.strip"):
+        with patch("hunt.brain.strip"):
             self.assertIsNone(next(self.b._look_around())[0])
 
     def test_stalled_chase_stops_despite_clear_depth(self):
@@ -549,58 +555,6 @@ class Navigation(unittest.TestCase):
             self.person()
             held = self.f.steer(self.t, 52, held)
             self.assertEqual(held, FORWARD)
-
-    def play(self, interrupt=None, width=0.1):
-        self.b.chasing = self.f.pounce = True
-        self.b.manner = lambda: manner_of("marvin")
-        held = None
-        did = []
-        for i in range(90):
-            self.t = self.sight.taken = 10 + i * 0.05
-            self.sight.free = {-10: 2, 0: 2, 10: 2}
-            self.person(width)
-            if i == 10 and interrupt:
-                interrupt()
-            held = self.f.steer(self.t, 52, held)
-            did.append(held)
-        return did
-
-    def test_pounce_waits_then_moves_once_and_performs_character_gesture(self):
-        did = self.play()
-        self.assertNotIn(FORWARD, did[:7])
-        self.assertIs(did[9], FORWARD)
-        self.assertLessEqual(did.count(FORWARD), 13)
-        self.assertNotIn(FORWARD, did[21:])
-        self.assertIn(LEFT, did)
-        self.assertIn(RIGHT, did)
-        self.log.add.assert_any_call("play pounce")
-
-    def test_close_person_gets_only_a_greeting_in_pounce(self):
-        did = self.play(width=0.34)
-        self.assertNotIn(FORWARD, did)
-        self.assertTrue(self.f._caught)
-        self.assertEqual(self.f.expression, "happy")
-        self.finder.person = None
-        self.t += 3.1
-        self.assertIsNone(self.f.steer(self.t, 52, None))
-        self.assertIsNone(self.b.last_person)
-        self.assertEqual(self.f.expression, "search")
-
-    def test_pounce_ends_immediately_on_any_lost_clearance_or_view(self):
-        for change in (
-            lambda: self.sight.free.update({10: 1.4}),
-            lambda: self.sight.free.clear(),
-            lambda: setattr(self.sight, "taken", self.t - 0.26),
-            lambda: setattr(self.finder, "person", None),
-            lambda: self.person(0.22),
-            lambda: setattr(self.finder, "person", self.finder.person._replace(x=0.6)),
-        ):
-            with self.subTest(change=change):
-                self.f.start(9)
-                self.b._clock = lambda: self.t
-                did = self.play(change)
-                self.assertIs(did[9], FORWARD)
-                self.assertNotIn(FORWARD, did[10:])
 
     def test_depth_freeze_is_not_an_obstacle_to_drive_around(self):
         self.b.chasing = True
@@ -748,7 +702,7 @@ class Navigation(unittest.TestCase):
         self.b._ways = lambda *_: finish([Way(0, 2, "hall", "top", False, self.goal)])
         self.b._think = lambda *_: finish(None)
         self.b._settle = lambda: iter(())
-        self.enterContext(patch("brain._sheet", return_value=b"sheet"))
+        self.enterContext(patch("hunt.brain._sheet", return_value=b"sheet"))
 
     def patrol(self, moves, update=lambda button: None):
         """Advance the synthetic clock and integrate each stop and turn."""

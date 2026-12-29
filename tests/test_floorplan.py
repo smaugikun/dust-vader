@@ -6,11 +6,11 @@ import zlib
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import refresh_floor
-from brain import Place, Way
-from exploration import Search
-from floorplan import FloorPlan
-from refresh_floor import build
+from hunt import refresh_floor
+from hunt.brain import Place, Way
+from hunt.exploration import Search
+from hunt.floorplan import FloorPlan
+from hunt.refresh_floor import build
 
 NAMES = {4: "Kitchen", 5: "Hall", 6: "Study"}
 INVENTORY = (789, NAMES)
@@ -145,7 +145,7 @@ class FloorTests(unittest.TestCase):
         follower = Mock()
         follower.brain.floor = self.plan
         follower.brain.heading_degrees = 42
-        with patch("settings.load", return_value={}):
+        with patch("controller.settings.load", return_value={}):
             driver = Driver(robot, Mock(), follower)
         driver.mode = HUNT
         driver._look()

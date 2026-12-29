@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from eyes import Eyes
-from follow import Finder, Follower
-from robot import FORWARD
-from vision_gpu import VisionModel, adapter
+from controller.robot import FORWARD
+from hunt.eyes import Eyes
+from hunt.follow import Finder, Follower
+from hunt.vision_gpu import VisionModel, adapter
 
 
 def device(index, discrete):
@@ -24,28 +24,28 @@ def device(index, discrete):
     return SimpleNamespace(ep_name="DmlExecutionProvider", device=SimpleNamespace(metadata=metadata))
 
 
-@patch("vision_gpu.USE_DIRECTML", True)
+@patch("hunt.vision_gpu.USE_DIRECTML", True)
 class GpuTests(unittest.TestCase):
-    @patch("vision_gpu.ort")
+    @patch("hunt.vision_gpu.ort")
     def test_linux_provider_selection(self, ort):
         session = ort.InferenceSession.return_value
         session.run.return_value = [np.zeros((1, 2, 2))]
         for provider in ("CPUExecutionProvider", "CUDAExecutionProvider"):
             ort.get_available_providers.return_value = [provider]
             session.get_providers.return_value = [provider]
-            with patch("vision_gpu.USE_DIRECTML", False), patch("vision_gpu.BACKEND", "auto"):
+            with patch("hunt.vision_gpu.USE_DIRECTML", False), patch("hunt.vision_gpu.BACKEND", "auto"):
                 VisionModel(Path("fake.onnx"), (32, 32))
             self.assertEqual(ort.InferenceSession.call_args.kwargs["providers"][0][0], provider)
         ort.preload_dlls.assert_called_once_with(directory="")
 
-    @patch("vision_gpu.ort")
+    @patch("hunt.vision_gpu.ort")
     def test_tensorrt_uses_local_cache_and_requires_requested_provider(self, ort):
         session = ort.InferenceSession.return_value
         session.run.return_value = [np.zeros((1, 2, 2))]
         session.get_providers.return_value = ["TensorrtExecutionProvider", "CUDAExecutionProvider"]
-        with TemporaryDirectory() as folder, patch("vision_gpu.USE_DIRECTML", False), patch(
-            "vision_gpu.BACKEND", "tensorrt"
-        ), patch("vision_gpu._nvidia_paths"):
+        with TemporaryDirectory() as folder, patch("hunt.vision_gpu.USE_DIRECTML", False), patch(
+            "hunt.vision_gpu.BACKEND", "tensorrt"
+        ), patch("hunt.vision_gpu._nvidia_paths"):
             path = Path(folder) / "fake.onnx"
             VisionModel(path, (32, 32))
             providers = ort.InferenceSession.call_args.kwargs["providers"]
@@ -56,7 +56,7 @@ class GpuTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 VisionModel(path, (32, 32))
 
-    @patch("vision_gpu.ort")
+    @patch("hunt.vision_gpu.ort")
     def test_selects_discrete_adapter_and_requires_gpu_execution(self, ort):
         ort.get_available_providers.return_value = ["DmlExecutionProvider"]
         ort.get_ep_devices.return_value = [device(0, 0), device(2, 1)]
@@ -77,7 +77,7 @@ class GpuTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             model.infer(np.zeros(1))
 
-    @patch("vision_gpu.ort")
+    @patch("hunt.vision_gpu.ort")
     def test_no_silent_fallback(self, ort):
         ort.get_ep_devices.return_value = []
         with self.assertRaises(RuntimeError):
@@ -90,7 +90,7 @@ class GpuTests(unittest.TestCase):
             VisionModel(Path("fake.onnx"), (640, 640))
         session.run.assert_not_called()
 
-    @patch("vision_gpu.ort")
+    @patch("hunt.vision_gpu.ort")
     def test_models_take_turns_on_the_gpu(self, ort):
         # Two DirectML sessions running at once crashed the controller when a hunt started.
         ort.get_available_providers.return_value = ["DmlExecutionProvider"]
@@ -128,11 +128,11 @@ class GpuTests(unittest.TestCase):
         self.assertEqual(most, 1)
         self.assertEqual(session.run.call_count, 4)  # two checks at startup, then one each
 
-    @patch("eyes.Change")
-    @patch("eyes.distances", side_effect=RuntimeError("device removed"))
-    @patch("follow.find_people", side_effect=RuntimeError("device removed"))
-    @patch("eyes.VisionModel")
-    @patch("follow.VisionModel")
+    @patch("hunt.eyes.Change")
+    @patch("hunt.eyes.distances", side_effect=RuntimeError("device removed"))
+    @patch("hunt.follow.find_people", side_effect=RuntimeError("device removed"))
+    @patch("hunt.eyes.VisionModel")
+    @patch("hunt.follow.VisionModel")
     def test_inference_failure_is_logged_with_its_reason(self, *_):
         camera = Mock(frame=Mock(), frame_time=1.0)
         camera.frames.return_value = [(camera.frame, camera.frame_time)]

@@ -1,15 +1,16 @@
 # Setup and troubleshooting
 
-[Windows quick start](../README.md#quick-start) · [Linux](#linux-desktop) · [Pairing](#pairing) · [Phone and gamepad](#driving-and-stopping) · [Camera](#camera-and-speaker) · [Voices](#optional-speech) · [Hunt](#hunt) · [Troubleshooting](#troubleshooting)
+[Windows quick start](../README.md#quick-start) · [Linux](#linux-desktop) · [Pairing](#pairing) · [Browser and gamepad](#driving-and-stopping) · [Camera](#camera-and-speaker) · [Voices](#optional-speech) · [Hunt](#hunt) · [Troubleshooting](#troubleshooting)
 
 Start with manual driving. Once the desktop shows the vacuum’s battery level, choose which features to add.
 
 | I want to… | What I need |
 | --- | --- |
 | Drive from the desktop | Xiaomi Robot Vacuum 5 Pro, Python 3.12 with Tk, the packages in `requirements.txt` and a local connection to the vacuum |
-| Drive from my phone | The desktop controller running and a browser on the same trusted network |
-| Watch video or play recordings | Xiaomi Home video access and the camera bridge. Building it requires Git and Go on Windows and Linux. |
-| Play hide-and-seek | A live picture, two vision models, Ollama and a local vision-language model |
+| Drive from a phone or desktop browser | The desktop controller running and a browser on the same trusted network |
+| Watch live video | Xiaomi Home video access and the [camera bridge](#camera-and-speaker). Building the bridge requires Git and Go on Windows and Linux. |
+| Hear [character voices](#optional-speech) through the vacuum’s speaker | A live camera connection and **Use character voices** enabled in the desktop app. English and Slovenian voice lines are included. |
+| Play hide-and-seek | A live picture and the [Hunt models](#install-the-models) installed from the desktop app |
 
 ## Install from Git
 
@@ -41,7 +42,7 @@ After pairing, launch with `.venv/bin/python drive.py`. In the Windows commands 
 1. Pair the vacuum in Xiaomi Home and confirm the computer can reach it on your local network. QR setup needs internet access and checks that Xiaomi authorizes the camera. You can install the video bridge later.
 2. Open **Security and connection** with `.\.venv\Scripts\python.exe security_panel.py`. If the controller is already running, stop the vacuum and press **F2**. This closes the controller and opens the panel once the stop is confirmed.
 3. Choose the server region used by your Xiaomi Home account, such as `de` for Europe, `us` for the US or `cn` for mainland China. Select **Connect vacuum** and use Xiaomi Home to scan and approve the QR code. Close the panel to cancel.
-4. Wait for verification to finish. The app checks the selected vacuum on your network before saving the connection. Choose **Open controller**.
+4. Wait for verification to finish. The app checks the selected vacuum on your network and automatically creates `config.json` after successful verification. Choose **Open controller**.
 
 | Before pairing | After verification |
 | :---: | :---: |
@@ -62,11 +63,18 @@ Keep this file private. On Linux, restrict access with `chmod 600 config.json`.
 
 ## Driving and stopping
 
-Use [the desktop controls](../README.md#driving) or connect a phone or gamepad. Keep a clear path in front of the dock. Holding forward can start a departure. Release forward to stop manual driving.
+Use [the desktop controls](../README.md#driving), a gamepad or the browser. Holding forward can take the vacuum off the dock. Release forward to stop manual driving.
 
-- **Phone.** Open the address displayed on the desktop. Push the left stick up to drive, pull it down once to turn around and move the right stick sideways to steer. Tap **Show camera** for video. **Go home** sends the vacuum to its dock.
-- **Gamepad.** Use the same stick movements or the D-pad. A smaller sideways push gives shorter turns.
-- **Stop.** Press **Space** or tap **Stop**. Confirm that the vacuum has stopped before issuing another command. Closing a phone tab does not cancel Hunt or a return to the dock. If the controller cannot confirm the stop, use the button on the vacuum.
+1. Leave the desktop controller open. Enter the address it shows in a **desktop or phone browser** on your trusted network.
+2. Enter the eight letters and numbers beside the address. The controller generates a fresh code on every launch. After five failed attempts from one device, wait a minute.
+3. Push the left stick up to drive or pull it down once to turn around. Move the right stick sideways to steer. A smaller push gives a shorter turn. The desktop app also supports a gamepad and D-pad. Browser gamepad access depends on browser permissions.
+4. Choose **Show camera** for video and **Voice and volume** for playback controls. With a keyboard, use **WASD** or the arrow keys to drive, **H** for Hunt, **R** to return to the station and **Space** to stop. **V**, **L**, **B**, **N**, **T** and **Page Up / Down** work in the browser too.
+
+[Phone controls](phone.png) · [Desktop browser controls](browser.png) · [Pairing screen](pair.png)
+
+**Stop** takes priority over other commands. Confirm the vacuum is stationary before issuing another command. Closing a tab does not cancel Hunt or a return to the station. If the controller cannot confirm the stop, use the button on the vacuum. After a connection gap, center the sticks before driving again.
+
+Account access, Wi-Fi recovery, downloads and model setup stay on the desktop under **F2**.
 
 During manual departure the controller requests low suction and turns off carpet boost where supported. It tries to restore the previous settings when you send the vacuum home or exit normally after a confirmed stop. Keep `settings.json` until restoration succeeds.
 
@@ -77,38 +85,66 @@ During manual departure the controller requests low suction and turns off carpet
 3. With the controller closed, reopen **Security and connection**. Choose **Build camera and speaker bridge** and leave the panel open until it reports success.
 4. Choose **Open controller** and wait for a live picture on the desktop. On the phone, tap **Show camera**.
 
-The installer downloads a [specific version of go2rtc](https://github.com/AlexxIT/go2rtc/tree/085d6ab6dbccc86b41f6416ff6dd072ed557ca72) and builds it with [speaker support](../go2rtc/speaker.patch). It replaces the existing bridge only after a successful build. Go is needed to build or rebuild the bridge. The app runs the resulting executable during use.
+The installer uses the go2rtc revision listed in [downloads.json](../downloads.json). The [speaker patch](../go2rtc/speaker.patch) targets that revision, so switching to another version can break the build or audio. Leave the revision unchanged for a normal installation. The existing bridge stays in place until the new build succeeds. Go is needed to build or rebuild the bridge. The controller uses the compiled executable during normal operation.
 
 ## Optional speech
 
-The default **T** preview plays the vacuum’s installed Xiaomi voice. To use the included English and Slovenian recordings, choose **Use recordings** in the connection panel. Open the controller, wait for a live picture, lower the volume with **Page Down** and press **T** while stationary.
+During Hunt, the vacuum can speak as **Marvin**, **HAL 9000**, **HAL 9001**, **GLaDOS**, **Demon** or **Dusty**. Each character has prerecorded English and Slovenian lines for starting a game, searching, spotting someone, losing sight of them and catching up. The app plays these clips through the vacuum’s speaker. You don’t need to record anything.
+
+1. In **Security and connection**, choose **Use character voices**.
+2. Choose **Open controller** and wait for a live picture. The [camera bridge](#camera-and-speaker) also carries the audio.
+3. While stopped, lower the volume with **Page Down**. Choose a character with **V**, select a language with **L** and press **T** to hear a sample.
 
 | Key | What changes |
 | --- | --- |
-| V | Character and Hunt gestures |
+| V | Cycle through voice folders. Changing the voice does not change how the vacuum moves. |
 | L | Language for the selected character |
 | B | Time between lines, cycling through Normal, Chatty and Quiet |
-| N | Recorded speech during Hunt |
+| N | Turn character voices on or off during Hunt |
 | Page Up / Page Down | Speaker volume in ten-point steps while stopped |
 
-The speech button shows the current setting on the left and the action on the right. When it reads **Speech: recordings**, recordings are already enabled. Choose **Use native test only** to turn them off and restore the Xiaomi preview.
+The browser also offers these controls under **Voice and volume**. To switch between character voices and the Xiaomi preview there, stop the vacuum first and keep the camera connected.
+
+The speech button shows the current setting on the left and the action on the right. Choose **Use native test only** to turn off character voices and restore the default **T** preview of the vacuum’s installed Xiaomi voice.
 
 <details>
-<summary>See the connection panel with recordings enabled</summary>
+<summary>See the connection panel with character voices enabled</summary>
 
-![Security and connection with recordings enabled and a reminder to press T while stopped](security-recordings.png)
+![Security and connection with character voices enabled and a reminder to press T while stopped](security-recordings.png)
 
 </details>
 
-### Adding recordings
+### Adding a voice or language
 
-Use 16-bit mono PCM WAV files, preferably at 16 kHz. Supply every line for a language to make it selectable. For example, the first English HAL line is `hunt_voice/hal/hal-en-start-1.wav`. HAL 9001 prefers a `-v2.wav` version and falls back to HAL 9000. Use only audio you have permission to use.
+Create a folder under `hunt_voice` for the voice, then a subfolder for each language. Choose your own folder names. For example, to add a voice called Sky with French and German lines, use
 
-To list the expected files and lines in PowerShell, substitute `marvin`, `hal`, `glados`, `demon` or `prahec` and choose `EN` or `SL`.
-
-```powershell
-.\.venv\Scripts\python.exe -c "from hunt_lines import every_line; [print(x.file.name, x.text) for x in every_line('hal','EN')]"
+```text
+hunt_voice/
+  Sky/
+    French/
+      start-1.wav
+      search-1.wav
+      search-2.wav
+      spotted-1.wav
+      lost-1.wav
+      caught-1.wav
+    German/
+      search-1.wav
 ```
+
+Save each clip as **16-bit mono PCM WAV**, preferably at **16 kHz**. Name it `event-number.wav` using a positive whole number starting at 1. Add more takes by changing the number. The controller picks a clip for the event and avoids immediate repeats when possible.
+
+| File prefix | When the vacuum speaks |
+| --- | --- |
+| `start` | Hunt begins |
+| `search` | It pauses to look around |
+| `spotted` | It first finds someone nearby |
+| `lost` | It loses sight of someone |
+| `caught` | It catches up to someone |
+
+Restart the desktop controller, choose the voice with **V**, the language with **L** and preview it with **T**. A single matching clip is enough. Unrecorded events stay silent. There is no script, subtitle file or movement profile to edit. Use only audio you have permission to use.
+
+HAL 9000 and HAL 9001 have independent `hal9000` and `hal9001` folders. Their Slovenian clips are identical copies. Replacing one pack leaves the other intact.
 
 ## Hunt
 
@@ -116,40 +152,39 @@ Hunt is experimental. Stay close, block access to stairs and keep people and pet
 
 ### Install the models
 
-Plan for about 16 GB of RAM, 10 GB of free disk space and a recent GPU with roughly 10 GB of available video memory. These are estimates. Check that the [camera](#camera-and-speaker) works first.
+For **Qwen3.5 9B** running alongside YOLOX-S and Depth Anything V2 Small, plan for about 16 GB of RAM, 10 GB of free disk space and a recent GPU with roughly 10 GB of available video memory. These are planning estimates. A smaller vision model can reduce memory needs and a larger one may need more memory and disk space. Check that the [camera](#camera-and-speaker) works first.
 
-1. In **Security and connection**, choose **Install or verify vision models**. This downloads and verifies the person detector and depth model.
-2. Install [Ollama](https://ollama.com/download) and start it. On Windows, use the tray app. On Linux, run `OLLAMA_HOST=127.0.0.1:11435 ollama serve` as your desktop user in one terminal. In a second terminal, run `export OLLAMA_HOST=127.0.0.1:11435` before the next step.
-3. Download [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) and check that it appears in the list.
+1. Press **F2** to open **Security and connection**. To use your own model, [select it first](#model-settings) to skip the Qwen download.
+2. Choose **Install Hunt models**. Confirm and keep the window open until the installation finishes. On x64 Windows and Linux this installs the [llama.cpp runtime](https://github.com/ggml-org/llama.cpp/releases/tag/b13799), YOLOX-S for person detection and Depth Anything V2 Small for distance estimates. The default [Qwen3.5 9B model](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) and its vision projector add about 6.6 GB. Setup installs Vulkan and checks for a compatible NVIDIA GPU. When detected, it also downloads about 670 MB for CUDA. Existing users can choose **Install Hunt models** again to add CUDA without downloading their models again.
+3. Choose **Open controller**. Dust Vader starts [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) on this computer’s loopback interface and checks the selected model with a blank picture. It keeps the model loaded between hunts and closes it on exit. You do not need to start a separate service.
 
-   ```sh
-   ollama pull qwen3.5:9b
-   ollama list
-   ```
-
-4. Stop the temporary Linux server after the download. Reopen Dust Vader. It starts its own local Ollama server with cloud use disabled.
-
-If automatic installation fails, save [yolox_s.onnx](https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx) and [depth_anything_v2_indoor.onnx](https://huggingface.co/Rishabh12j/depth-anything-v2-metric-indoor-small-ONNX/resolve/main/onnx/model.onnx) beside `drive.py` under those exact names. Run **Install or verify vision models** again. If a file fails verification, move it aside and retry.
+[downloads.json](../downloads.json) lists the sources and SHA-256 checksums. The installer verifies each download before installing it. It keeps existing GGUF pairs and checks their file headers. To retry an incomplete installation, close the controller and move the affected folder (`models/llama.cpp/`, `models/llama.cpp-cuda/` or `models/qwen3.5-9b/`) aside. For a failed ONNX check, move the affected `.onnx` file beside `drive.py` to a backup folder. Then choose **Install Hunt models** again.
 
 ### Start and stop
 
-Wait for a live picture and an idle or docked vacuum with **more than 20% battery**. Press **M** to choose **Patrol** or **Pounce** before starting. Press **G** or tap the mode name on your phone to start. The vacuum can leave the dock immediately. Press **Space** or tap **Stop** to end the session.
+Wait for the model to load, a live picture and an idle or docked vacuum with **more than 20% battery**. Press **H** or choose **Hunt** in the browser. The vacuum can leave the dock immediately. Press **Space** or choose **Stop** to end the session. Use **R** or **Return to station** to send it home.
 
 ### Sighting and recovery
 
-Patrol checks possible sightings, searches nearby rooms and looks back toward the last place it saw someone. It cannot identify a particular person. Pounce adds a short feint after a confirmed sighting.
+Patrol checks possible sightings, searches nearby rooms and looks back toward the last place it saw someone. It cannot identify a particular person.
 
 For room guidance, finish mapping and name your rooms in Xiaomi Home. Select the correct floor before launching the controller. At startup Dust Vader tries to retrieve and verify the active floor from Xiaomi. If verification fails, Hunt may continue using the camera without map boundaries. Restart after changing floors.
 
 ### Model settings
 
-The defaults work without environment variables. If you change any of these, set them before launching Dust Vader and restart the controller.
+With the vacuum stopped, press **F2** and choose **Hunt model settings**. Changes are saved in `settings.json` beside `drive.py` and take effect when the controller opens. The separate `config.json` file holds the vacuum connection.
 
-| Setting | When to use it |
-| --- | --- |
-| `OLLAMA_MODELS` | Point to the absolute folder used for your download. Otherwise Dust Vader checks the project’s `models/` directory, then `~/.ollama/models` if that directory is absent. |
-| `VACUUM_QWEN_MODEL` | Select another installed vision model that accepts images and structured JSON, such as `qwen3-vl:8b-instruct`. Alternatives are unverified. Clear this setting to restore Qwen3.5. |
-| `VACUUM_VISION_PROVIDER` | Leave at `auto` or try `cpu` if GPU startup fails. Windows uses DirectML by default. Explicit `directml`, `cuda` and `tensorrt` require compatible ONNX Runtime packages. NVIDIA support is experimental. |
+![Desktop settings for the model folder, inference device and ONNX provider](model-settings.png)
+
+**To add a model**, create a folder such as `models/my-vision-model/`. Put a [llama.cpp-compatible vision model](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md) in it as `model.gguf` and its matching vision projector as `mmproj.gguf`. The projector lets the model read camera frames. A text-only model cannot do this. Use a model that supports structured JSON answers.
+
+- **Vision-language model folder** — Select the folder from the list or choose **Browse** for a folder elsewhere. Choose **Save**, then **Install Hunt models** if you still need the runtime or either ONNX model. **Defaults** and **Save** restore Qwen3.5 9B and automatic device selection.
+- **Vision device** — Leave `auto` selected. It tries the installed NVIDIA CUDA runtime first and falls back to the Vulkan build if CUDA fails to start or process the test picture. AMD and Intel GPUs use Vulkan. To force a device, select `CUDA0` or a Vulkan device such as `Vulkan0`. These choices disable automatic fallback. Save and run **Install Hunt models** if the selected runtime is missing. CPU inference can exceed Hunt’s time limits.
+- **ONNX provider** — Controls person detection and depth estimation. Start with `auto`. Windows normally uses DirectML. Try `cpu` if GPU startup fails. Explicit `directml`, `cuda` or `tensorrt` settings need a compatible ONNX Runtime. These settings are separate from Qwen’s device. Leave this provider at `auto` to use CUDA for Qwen alone.
+
+Automatic CUDA installation checks the first GPU reported by `nvidia-smi` for [driver branch 580 or newer](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html) and [compute capability 7.5 or newer](https://developer.nvidia.com/blog/?p=104118). If the check fails, setup keeps Vulkan. You can use **Install Hunt models** again after updating your driver.
+
+Driving, video and voice previews work without the Hunt models. If no ONNX provider is saved, the controller also accepts `VACUUM_VISION_PROVIDER` from the environment.
 
 ## Troubleshooting
 
@@ -159,16 +194,16 @@ The defaults work without environment variables. If you change any of these, set
 | No reply during pairing | Check Xiaomi Home pairing, account region and local network access over UDP 54321. A guest network may isolate devices. |
 | Wrong account or damaged connection file | Close the app. Back up `config.json` privately and move it out of the project folder before pairing again. |
 | Desktop window fails to open | PySDL3 may download libraries on first use. Check access to GitHub. If needed, install [SDL3](https://github.com/libsdl-org/SDL/releases) and set `SDL_BINARY_PATH` to its folder. On Windows, check the [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). |
-| Phone cannot connect or steer | Keep the desktop open. Check the current address, network and private firewall rules. After a connection gap, center both sticks before driving again. |
-| No picture or recorded sound | Close other video sessions, check the bridge installation and choose **Refresh token and camera**. For recordings, enable **Use recordings** and wait for a live picture. |
-| Hunt unavailable or slow | Check charge, wait for the station to finish, verify both vision models and confirm the Ollama download location. Allow time for the first model load. |
+| Browser cannot connect or steer | Keep the desktop open. Check the current address, network and private firewall rules. After a connection gap, center both sticks before driving again. |
+| No picture or character voices | Close other video sessions, check the bridge installation and choose **Refresh token and camera**. For speech, choose **Use character voices** and wait for a live picture. |
+| Hunt unavailable or slow | Check charge, wait for the station to finish, allow time for the model to load and try again. Check the selected GGUF pair and device in **Hunt model settings** and review `logs/ai.log` for loading errors. |
 | Settings fail to save | Close the controller and back up `settings.json`. Check write access and correct malformed JSON while preserving any saved suction settings. |
-| App freezes | Stop the vacuum physically first. Close any remaining bridge and Ollama processes started by Dust Vader before reopening it. |
+| App freezes | Stop the vacuum physically first. Close any remaining bridge and `llama-server` processes started by Dust Vader before reopening it. |
 
 ## Privacy
 
-The phone page uses HTTP. Anyone who can reach the desktop and has the full address can control the vacuum and view its camera. Use a trusted network. If the address was shared, close the controller, move `page_key.txt` to a private location and reopen the controller to generate a new address.
+The browser page uses HTTP on your local network. Pair only on a trusted network. Anyone who obtains the pairing code and can reach the controller can drive and watch video. Close and reopen the desktop controller to invalidate all browser sessions and generate a new code. The app does not save the pairing code to disk.
 
-Keep credentials, QR codes, `config.json`, `settings.json`, `page_key.txt` and the maps and logs in `logs/` private. Xiaomi sign-in, camera authorization and map retrieval need internet access. Hunt processes images locally.
+Keep credentials, QR codes, `config.json`, `settings.json` and the maps and logs in `logs/` private. Xiaomi sign-in, camera authorization and map retrieval need internet access. Hunt processes images locally.
 
 [Back to Dust Vader](../README.md) · [Third-party notices](../THIRD_PARTY_NOTICES.md)

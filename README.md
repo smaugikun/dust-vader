@@ -1,10 +1,10 @@
 # Dust Vader
 
-Drive a **Xiaomi Robot Vacuum 5 Pro** from a keyboard, gamepad or phone. Add a live camera view, play recorded voices, or let the vacuum search for you in an experimental hide-and-seek mode called **Hunt**.
+Drive a **Xiaomi Robot Vacuum 5 Pro** with a keyboard, gamepad or a browser on your desktop or phone. Watch live video or play hide-and-seek in **Hunt**, an experimental mode where the vacuum searches for you and can speak in your chosen voice.
 
-Dust Vader runs on your computer. Your phone connects to it through a browser. The only supported vacuum is the **5 Pro** (`xiaomi.vacuum.ov21gl`).
+Dust Vader runs on your computer. Keep the desktop controller open while using the browser. The only supported vacuum is the **5 Pro** (`xiaomi.vacuum.ov21gl`).
 
-![Dust Vader desktop controller showing a simulated Patrol session](docs/patrol.gif)
+![Dust Vader desktop controller showing a simulated Hunt session](docs/patrol.gif)
 
 ## Quick start
 
@@ -35,24 +35,25 @@ Next time, open PowerShell in the same folder and run `.\.venv\Scripts\python.ex
 | A or ← | Hold to turn left. |
 | D or → | Hold to turn right. |
 | S or ↓ | Turn around. The vacuum does not reverse. |
-| H | Return to the dock. |
-| M | Choose Patrol or Pounce before starting. |
-| G | Start or stop Hunt. |
+| H | Start or stop Hunt. |
+| R | Return to the charging station. |
 | T | Preview the voice while stopped. |
 | Page Up / Page Down | Raise or lower the volume while stopped. |
-| V, L, B, N | [Change character, language, talk frequency or Hunt speech](docs/setup.md#optional-speech). |
+| V, L, B, N | [Change voice, language, talk frequency or Hunt speech](docs/setup.md#optional-speech). |
 | F2 | Close the controller and open connection settings. |
 | Esc | Exit the controller. |
 
-**Phone** — Leave the controller open and enter the private address shown on the desktop in your phone browser. Anyone on the network with that address can drive and view available video. [Phone controls and gamepads](docs/setup.md#driving-and-stopping) · [Phone screenshot](docs/phone.png)
+**Desktop and phone browsers** — Open the address displayed in the desktop controller. Enter its eight-character pairing code. You can drive, watch video, start Hunt, return to the station and change voice and volume settings. Use a trusted network and keep the code private.
+
+[Browser controls](docs/setup.md#driving-and-stopping) · [Phone screenshot](docs/phone.png) · [Desktop browser screenshot](docs/browser.png)
 
 ## Optional features
 
 Manual driving works without Go or AI models. Add only the features you want.
 
 - [Camera and speaker](docs/setup.md#camera-and-speaker) — Build the video and audio bridge once with Git and Go.
-- [Recorded voices](docs/setup.md#optional-speech) — Choose from six characters in English and Slovenian.
-- [Hunt](docs/setup.md#hunt) — Install local vision models and Ollama. Patrol searches for people. Pounce adds a short feint after a confirmed sighting.
+- [Voice packs](docs/setup.md#optional-speech) — Hear Marvin, HAL 9000, HAL 9001, GLaDOS, Demon or Dusty in English or Slovenian. [Add your own voices or languages](docs/setup.md#adding-a-voice-or-language) with a folder of WAV clips.
+- [Hunt](docs/setup.md#hunt) — The vacuum uses a camera, person detection, depth estimates and a local vision model to search for people. Choose **Install Hunt models** to set up Qwen3.5 9B, YOLOX-S and Depth Anything V2 Small. Dust Vader runs Qwen locally with llama.cpp. [Select another model](docs/setup.md#model-settings) from the desktop setup panel.
 
 Forward and Hunt can both take the vacuum off the dock. Stay nearby, block access to stairs and keep the path clear. Camera and depth estimates can be wrong.
 

@@ -1,7 +1,7 @@
-"""Drive the vacuum with the arrow keys, WASD, a controller or a phone.
+"""Drive the vacuum with the arrow keys, WASD, a controller or a browser.
 
 Hold to move, let go to stop. Keys and the controller only work while this
-window is in front; the phone page (web.py) works for as long as it is open.
+window is in front; the browser page works for as long as it is open.
 The robot has no reverse, so pulling back turns it around instead.
 """
 
@@ -24,27 +24,20 @@ from pathlib import Path
 import av
 import sdl3
 
-import settings
-from brain import Brain, Mark
-from camera import Camera
-from controls import (
+from controller import settings
+from controller.camera import Camera
+from controller.controls import (
     CANCEL,
     HOME,
     HUNT,
     STOP,
     TURN_AROUND,
+    VOICE_COMMANDS,
     PullBack,
     sticks_to_buttons,
     together,
 )
-from exploration import room_inventory
-from eyes import Eyes
-from follow import Finder, Follower
-from hunt_lines import SEARCH, Script, name_of
-from manners import TALK_LEVELS, Manner, manner_of
-from mind import Mind
-from native_prompts import play_preview
-from robot import (
+from controller.robot import (
     BATTERY,
     CARPET_BOOST,
     CHARGING,
@@ -73,8 +66,14 @@ from robot import (
     Robot,
     RobotError,
 )
-from voice import Voice
-from web import WebPage
+from controller.web import WebPage
+from hunt.brain import Brain, Mark
+from hunt.exploration import room_inventory
+from hunt.eyes import Eyes
+from hunt.follow import Finder, Follower
+from hunt.mind import Mind
+from speech.hunt_lines import SEARCH, TALK_LEVELS, VoicePacks
+from speech.voice import Voice
 
 KEYS = {
     FORWARD: (sdl3.SDL_SCANCODE_UP, sdl3.SDL_SCANCODE_W),
@@ -82,10 +81,9 @@ KEYS = {
     RIGHT: (sdl3.SDL_SCANCODE_RIGHT, sdl3.SDL_SCANCODE_D),
 }
 OPTION_KEYS = {
-    sdl3.SDL_SCANCODE_M: "mode",
     sdl3.SDL_SCANCODE_N: "announce",
     sdl3.SDL_SCANCODE_B: "talk",
-    sdl3.SDL_SCANCODE_V: "character",
+    sdl3.SDL_SCANCODE_V: "voice",
     sdl3.SDL_SCANCODE_L: "language",
     sdl3.SDL_SCANCODE_T: "test",
     sdl3.SDL_SCANCODE_PAGEUP: "louder",
@@ -164,31 +162,21 @@ class Driver:
         self.announce = saved.get("hunt_prompts", True) is True
         talk = saved.get("hunt_talk")
         self.talk = talk if talk in TALK_LEVELS else TALK_LEVELS[0]
-        self.pounce = False
-        self.script = Script(saved.get("hunt_character", ""), saved.get("hunt_language", ""))
+        self.voices = VoicePacks(saved.get("hunt_voice", saved.get("hunt_character", "")), saved.get("hunt_language", ""))
         self._next_preview = 0.0
         self.prompt_error = ""
         self.fan_status = ""
-        self.caption = ("", 0.0)
-
-    @property
-    def hunt_style(self) -> str:
-        return "Pounce" if self.pounce else "Patrol"
-
-    def toggle_patrol_mode(self) -> None:
-        if not self.mode and not self._leaving_by:
-            self.pounce = not self.pounce
 
     def switch_voice(self, what: str) -> None:
         if what == "talk":
             self.talk = TALK_LEVELS[(TALK_LEVELS.index(self.talk) + 1) % len(TALK_LEVELS)]
             settings.save(hunt_talk=self.talk)
-        elif what == "character":
-            self.script.next_character()
-            settings.save(hunt_character=self.script.character)
+        elif what == "voice":
+            self.voices.next_voice()
+            settings.save(hunt_voice=self.voices.voice)
         else:
-            self.script.next_language()
-            settings.save(hunt_language=self.script.language)
+            self.voices.next_language()
+            settings.save(hunt_language=self.voices.language)
 
     @staticmethod
     def _level(value):
@@ -275,7 +263,7 @@ class Driver:
         if now < self._next_preview:
             return "Wait for the voice preview to finish."
         try:
-            play_preview(self.robot)
+            self.robot.play_preview()
         except (RobotError, OSError) as exc:
             self.log.add("native voice failed", why=repr(exc))
             self.prompt_error = "Voice unavailable. Press T when stopped to retry."
@@ -322,10 +310,7 @@ class Driver:
                 return
             if self.driving:
                 self._move(wanted)
-            # A status poll can take longer than the entire feint. Release forward first.
-            if time.monotonic() > self._next_look and not (
-                self.mode and self.pounce and self._follower and self._follower.pouncing
-            ):
+            if time.monotonic() > self._next_look:
                 self._look()
         except (RobotError, OSError) as error:
             self.volume = None
@@ -448,14 +433,19 @@ class Driver:
             if not self._can_hunt():
                 self.message = "Hunt needs over 20% battery and an idle or docked vacuum."
                 return
+            try:
+                if not self._follower.brain.prepare_model():
+                    self.message = "Hunt model loading. Try again shortly or check F2 model settings."
+                    return
+            except OSError:
+                self.message = "Cannot start the Hunt model. Check F2 model settings."
+                return
             self.mode = HUNT
             if self._charging == 1 and self._status in DOCKED:
                 self._leave_dock()
                 return
-            self.caption = ("", 0.0)
-            self._follower.pounce = self.pounce
             self._follower.start(now)
-            self.log.add("hunt started", pounce=self.pounce)
+            self.log.add("hunt started")
 
     def _hunt(self, now: float) -> dict[Button, float]:
         assert self._follower
@@ -511,6 +501,9 @@ class Driver:
             not self.mode and (command or FORWARD not in wanted)
         ):
             self._give_up_leaving("Stopped leaving the dock.")
+            return
+        if self.mode and not self._follower.brain.model_ready:
+            self._give_up_leaving("Hunt model stopped. Check F2 model settings.")
             return
         if now >= self._leaving_by or (self.mode and not self._follower.ready):
             self._give_up_leaving("It didn't leave the dock. Check the camera and connection.")
@@ -684,10 +677,7 @@ class Window:
             raise RuntimeError(sdl3.SDL_GetError().decode())
         top = PICTURE_HEIGHT if with_picture else 0
         self.security_rect = sdl3.SDL_FRect(WIDTH - 224, top + 6, 212, 27)
-        self.options = {
-            option: sdl3.SDL_FRect(WIDTH - 224, top + 83 + index * 32, 212, 27)
-            for index, option in enumerate(("mode", "talk"))
-        }
+        self.talk_rect = sdl3.SDL_FRect(WIDTH - 224, top + 83, 212, 27)
         self.stop_rect = sdl3.SDL_FRect(12, top + 208, 260, 46)
         self.security_requested = False
         height = TEXT_HEIGHT + top
@@ -723,9 +713,9 @@ class Window:
                 if r.x <= event.button.x < r.x + r.w and r.y <= event.button.y < r.y + r.h:
                     self.security_requested = True
                     return True
-                for option, r in self.options.items():
-                    if r.x <= event.button.x < r.x + r.w and r.y <= event.button.y < r.y + r.h:
-                        self._option_key = option
+                r = self.talk_rect
+                if r.x <= event.button.x < r.x + r.w and r.y <= event.button.y < r.y + r.h:
+                    self._option_key = "talk"
                 r = self.stop_rect
                 if r.x <= event.button.x < r.x + r.w and r.y <= event.button.y < r.y + r.h:
                     self._command = STOP
@@ -739,9 +729,9 @@ class Window:
                     self._command = STOP
                 if self._command == STOP:
                     continue
-                if event.key.scancode == sdl3.SDL_SCANCODE_H:
+                if event.key.scancode == sdl3.SDL_SCANCODE_R:
                     self._command = HOME
-                if event.key.scancode == sdl3.SDL_SCANCODE_G:
+                if event.key.scancode == sdl3.SDL_SCANCODE_H:
                     self._command = STOP if self._mode == HUNT else HUNT
                 if event.key.scancode in OPTION_KEYS:
                     self._option_key = OPTION_KEYS[event.key.scancode]
@@ -816,12 +806,9 @@ class Window:
         name = "Vacuum 5 Pro"
         battery = "?" if driver.battery is None else driver.battery
         self._write(top, 0, f"{name}  {battery}%  {driver.moving()}  {driver.fan_status}", WHITE)
-        style = driver.hunt_style
-        locked = bool(driver.mode or driver._leaving_by)
         for rect, label in (
             (self.security_rect, "Security [F2]"),
-            (self.options["talk"], f"Talk {driver.talk} [B]"),
-            (self.options["mode"], f"{style} locked" if locked else f"Mode {style} [M]"),
+            (self.talk_rect, f"Talk {driver.talk} [B]"),
         ):
             color = (34, 88, 123)
             sdl3.SDL_SetRenderDrawColor(self._renderer, *color, 255)
@@ -838,23 +825,22 @@ class Window:
             self._write(top, 2, trouble, RED)
         elif self._pad and steam:
             self._write(top, 2, "Steam is open, so the controller moves the mouse too.", RED)
-        elif driver.mode == HUNT and time.monotonic() < driver.caption[1]:
-            self._write(top, 2, f'"{driver.caption[0]}"', WHITE)
         elif camera and not driver.mode:
-            self._write(top, 2, "Choose Patrol or Pounce before starting Hunt.", GREY)
+            self._write(top, 2, "Press H to start Hunt.", GREY)
+        else:
+            self._write(top, 2, "Space to stop. Release the controls before restarting.", GREY)
         self._write(top, 3, "Forward W/Up   Turn A/D or arrows   U-turn S/Down", GREY)
         state = "on" if driver.announce else "off"
-        who = name_of(driver.script.character)
+        who = driver.voices.label[:18]
         test = f"Speech {state} [N]  Test [T]" if driver.recorded_voice and camera else "Native test [T]"
-        self._write(top, 4, f"Character {who} [V]   {driver.script.language} [L]   {test}", GREY)
-        hunt = "Hunting" if driver.mode else "Hunt [G]"
-        play = "One short feint" if driver.pounce else "Search rooms"
-        help_line = f"{hunt}  {play}  Home H  Close Esc"
+        self._write(top, 4, f"Voice {who} [V]   {driver.voices.language[:10]} [L]   {test}", GREY)
+        hunt = "Stop Hunt [H]" if driver.mode else "Hunt [H]"
+        help_line = f"{hunt}  Return to station [R]  Close [Esc]"
         self._write(top, 5, help_line, GREY)
         if page.address:
-            self._write(top, 6, f"Phone or browser: {page.address}", WHITE)
+            self._write(top, 6, f"Browser: {page.address}   Code: {page.code}", WHITE)
         else:
-            self._write(top, 6, "No phone page: is this program already open?", RED)
+            self._write(top, 6, "Browser unavailable. Is the controller already open?", RED)
         stop = self.stop_rect
         sdl3.SDL_SetRenderDrawColor(self._renderer, 170, 30, 30, 255)
         sdl3.SDL_RenderFillRect(self._renderer, ctypes.byref(stop))
@@ -959,7 +945,7 @@ class Window:
         sdl3.SDL_SetRenderDrawColor(self._renderer, *color, 255)
         plain = "".join(
             c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
-        )  # it has no č
+        )  # SDL debug text supports ASCII.
         line = plain[:LONGEST_TEXT].encode("ascii", "replace")
         sdl3.SDL_RenderDebugText(self._renderer, left / scale, top / scale, line)
         sdl3.SDL_SetRenderScale(self._renderer, 1, 1)
@@ -984,7 +970,7 @@ def make_follower(
     eyes: Eyes,
     say: Callable[[str], bool],
     speaking: Callable[[], bool],
-    manner: Callable[[], Manner],
+    talk: Callable[[], str],
     log: Log,
 ) -> Follower:
     finder = Finder(camera, log)
@@ -995,7 +981,7 @@ def make_follower(
     except Exception:
         mind.stop()
         raise
-    return Follower(finder, log, Brain(mind, eyes, finder, log, say, speaking, manner))
+    return Follower(finder, log, Brain(mind, eyes, finder, log, say, speaking, talk))
 
 
 def test_sound(voice: Voice, camera: Camera, driver: Driver) -> str:
@@ -1003,10 +989,12 @@ def test_sound(voice: Voice, camera: Camera, driver: Driver) -> str:
         return blocked
     if camera.age() > 2:
         return "Wait for the camera picture, then press T again."
-    line = driver.script.pick(SEARCH)
+    line = driver.voices.pick(SEARCH, preview=True)
+    if line is None:
+        return "No voice clips available. Check hunt_voice and restart."
     if not voice.test(line):
         return "Wait for the current line to finish."
-    return f'Testing the voice on the robot: "{line.text}"'
+    return f"Playing a sample of {driver.voices.label}."
 
 
 def go_before_others() -> None:
@@ -1051,17 +1039,14 @@ def main() -> None:
     def say(event: str) -> bool:
         if not driver.announce or not voice:
             return False
-        line = driver.script.pick(event)
-        if not voice.say(line):
-            return False
-        driver.caption = (line.text, time.monotonic() + 6)
-        return True
+        line = driver.voices.pick(event)
+        return line is not None and voice.say(line)
 
     def speaking() -> bool:
         return voice is not None and voice.speaking
 
-    def manner() -> Manner:
-        return manner_of(driver.script.character, driver.talk)
+    def talk() -> str:
+        return driver.talk
 
     follower = depth = None
     vision_error = "" if camera else "Manual drive only. Set up camera access and go2rtc for Hunt."
@@ -1073,15 +1058,15 @@ def main() -> None:
             if not Finder.is_set_up():
                 vision_error = "Missing yolox_s.onnx. Hunt is unavailable."
             elif not (Mind.is_set_up() and depth):
-                vision_error = "Hunting needs the AI models and Ollama."
+                vision_error = "Hunt needs local AI files. Press F2 and choose Install Hunt models."
             else:
-                follower = make_follower(camera, depth, say, speaking, manner, log)
+                follower = make_follower(camera, depth, say, speaking, talk, log)
         except Exception as error:
             log.add("Vision setup failed", why=str(error))
             vision_error = "Vision unavailable. Check models and runtime."
     if follower:
         follower.brain.inventory = room_inventory(robot)
-        from refresh_floor import refresh
+        from hunt.refresh_floor import refresh
 
         threading.Thread(target=refresh, args=(follower.brain, log), daemon=True).start()
     driver._follower = follower
@@ -1091,20 +1076,38 @@ def main() -> None:
     try:
         while not window.closed():
             keys = window.command()
-            phone, sticks = page.input()
-            command = STOP if STOP in (keys, phone) else keys or phone
+            browser, sticks = page.input()
+            command = STOP if STOP in (keys, browser) else keys or browser
             wanted = together(window.wanted(), sticks)
             option_key = window.option_key()
+            if browser in VOICE_COMMANDS and not keys:
+                option_key = option_key or browser
+                command = ""
             driver.update(wanted, command)
             if command == STOP or driver.stop_unconfirmed or driver._error:
                 option_key = ""
-            if option_key == "mode":
-                driver.toggle_patrol_mode()
-            elif option_key == "announce":
-                driver.announce = not driver.announce
-                settings.save(hunt_prompts=driver.announce)
-            elif option_key in ("character", "language", "talk"):
-                driver.switch_voice(option_key)
+            if option_key in ("announce", "voice", "language", "talk", "source"):
+                try:
+                    if option_key == "source":
+                        if not camera or driver.preview_blocked():
+                            driver.message = "Stop with a camera connected to change voice output."
+                        else:
+                            use_clips = voice is None
+                            settings.save(voice_output="stream" if use_clips else "native")
+                            if voice:
+                                voice.close()
+                                voice = None
+                            else:
+                                voice = Voice(camera, log)
+                            driver.recorded_voice = use_clips
+                            driver.message = "Character voices enabled." if use_clips else "Xiaomi preview enabled."
+                    elif option_key == "announce":
+                        settings.save(hunt_prompts=not driver.announce)
+                        driver.announce = not driver.announce
+                    else:
+                        driver.switch_voice(option_key)
+                except OSError:
+                    driver.message = "Could not apply voice settings. Check settings.json and the camera."
             elif option_key in ("louder", "quieter"):
                 if driver.robot.held or driver._leaving_by or driver.mode:
                     driver.message = "Stop before changing volume."
@@ -1120,9 +1123,9 @@ def main() -> None:
                 )
                 if not allowed:
                     voice.hush()
-                    driver.caption = ("", 0.0)
-            page.show(driver, can_hunt=follower is not None and not driver.vision_error and not driver.stop_unconfirmed)
-            window.draw(driver, camera, steam, page, voice.trouble if voice else driver.prompt_error)
+            trouble = voice.trouble if voice else driver.prompt_error
+            page.show(driver, follower is not None and not driver.vision_error and not driver.stop_unconfirmed, trouble)
+            window.draw(driver, camera, steam, page, trouble)
             sdl3.SDL_Delay(8)
     except Exception as error:
         driver.stop()

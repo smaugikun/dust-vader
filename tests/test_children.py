@@ -11,7 +11,7 @@ if sys.platform != "win32":
 SYNCHRONIZE, TERMINATE = 0x00100000, 0x0001
 CONTROLLER = """
 import subprocess, sys, time
-from children import end_with_controller
+from controller.children import end_with_controller
 child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 print(child.pid if end_with_controller(child) else -1, flush=True)

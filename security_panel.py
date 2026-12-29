@@ -15,9 +15,10 @@ from tkinter import messagebox, ttk
 
 import av
 
-import settings
-from get_token import CONFIG, SERVERS, Cloud, save_config
-from robot import SUPPORTED_MODEL, Robot
+from controller import settings
+from controller.robot import SUPPORTED_MODEL, Robot
+from setup.get_token import CONFIG, SERVERS, Cloud, save_config
+from setup.setup_models import ModelInstallError, install_hunt
 
 
 class SetupError(Exception):
@@ -141,7 +142,8 @@ class Panel:
                 "Refresh token and camera  |  Scan QR" if CONFIG.exists() else "Connect vacuum  |  Scan QR",
                 self.start,
             ),
-            ("Install or verify vision models", self.models),
+            ("Hunt model settings", self.model_settings),
+            ("Install Hunt models", self.models),
             ("Build camera and speaker bridge", self.bridge),
             (self.speech_label(), self.speech),
             ("Reset Wi-Fi  |  Robot and phone guide", lambda: messagebox.showinfo("Wi-Fi reset", WIFI)),
@@ -165,7 +167,9 @@ class Panel:
         self.picture.pack()
 
     def speech_label(self):
-        return "Speech: recordings  |  Use native test only" if self.recorded else "Speech: native test only  |  Use recordings"
+        if self.recorded:
+            return "Speech: character voices  |  Use native test only"
+        return "Speech: native test only  |  Use character voices"
 
     def speech(self):
         try:
@@ -176,12 +180,12 @@ class Panel:
         self.recorded = not self.recorded
         self.speech_button.configure(text=self.speech_label())
         self.status.configure(text=(
-            "Recordings need the camera bridge and a live picture. Press T while stopped to test."
+            "Character voices need a live camera connection. Press T while stopped to hear a sample."
             if self.recorded else "Hunt speech is off. T plays the installed Xiaomi preview."
         ))
 
     def bridge(self):
-        from setup_bridge import build
+        from setup.setup_bridge import build
 
         if messagebox.askokcancel("Camera bridge", "Install Git and Go 1.26+ first. Enable video in Xiaomi Home "
                                  "and close the phone video. Download and build go2rtc? This replaces the "
@@ -190,22 +194,33 @@ class Panel:
                           "Bridge installed. Close phone video before opening the controller.",
                           "Build failed. Check Git, Go and docs/setup.md. Close the controller and retry.")
 
-    def models(self):
-        from setup_models import install
+    def model_settings(self):
+        from setup.model_settings import show
 
-        self._install(lambda: install(Path(__file__).resolve().parent),
-                      "Installing vision models from GitHub and Hugging Face...",
-                      "YOLOX and depth models verified. Set up Ollama and go2rtc before Hunt.",
-                      "Could not verify the models. Run python setup_models.py for details.")
+        show(self.root, self.status)
+
+    def models(self):
+        if messagebox.askokcancel("Install Hunt models", (
+            "Install the local llama.cpp runtime and the person and depth models? "
+            "If the default Qwen3.5 9B model is missing, this also downloads about 6.6 GB. "
+            "On compatible NVIDIA PCs, setup adds about 670 MB for CUDA. "
+            "To use your own model, select it in Hunt model settings first."
+        )):
+            self._install(lambda: install_hunt(lambda text: self.events.put(("status", text))),
+                          "Checking and downloading Hunt files. Keep this window open...",
+                          "Hunt files installed. Check the camera bridge, then open the controller.",
+                          "Installation failed. Check free space, network access and docs/setup.md.")
 
     def _install(self, action, progress, success, failure):
         def run():
             try:
-                action()
+                result = action()
+            except ModelInstallError as error:
+                self.events.put(("error", str(error)))
             except (Exception, SystemExit):
                 self.events.put(("error", failure))
             else:
-                self.events.put(("done", success))
+                self.events.put(("done", result or success))
 
         for button in self.buttons:
             button.configure(state="disabled")

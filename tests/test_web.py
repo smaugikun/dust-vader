@@ -5,14 +5,13 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-import web
-from controls import CANCEL, HOME, HUNT, STOP, TURN_AROUND
-from robot import FORWARD
+from controller import web
+from controller.controls import CANCEL, HOME, HUNT, STOP, TURN_AROUND
+from controller.robot import FORWARD
 
 
 class PhoneTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.object(web, "_key", return_value="x" * web.KEY_LENGTH))
         self.page = web.WebPage("127.0.0.1", None, Mock(), port=0)
         self.addCleanup(self.page.close)
         self.page.hear("a", 0, 0, "", 1)
@@ -45,17 +44,52 @@ class PhoneTests(unittest.TestCase):
         self.page._visitors["a"].seen -= 1
         self.assertEqual(self.page.input(), (CANCEL, {}))
 
-    def test_refuse_wrong_path_and_invalid_sticks(self):
+    def test_browser_audio_controls_do_not_override_stop(self):
+        for index, option in enumerate(web.VOICE_COMMANDS, 2):
+            self.page.hear("a", 0, 0, option, index)
+            self.assertEqual(self.page.input(), (option, {}))
+        self.page.hear("a", 0, 0, "test", 20)
+        self.page.hear("a", 0, 0, STOP, 21)
+        self.page.hear("a", 0, 0, "louder", 22)
+        self.assertEqual(self.page.input(), (STOP, {}))
+
+    def test_pairing_code_and_retry_limit(self):
+        self.assertTrue(len(self.page.code) == 8 and any(c.isdigit() for c in self.page.code)
+                        and any(c.isalpha() for c in self.page.code))
+        self.assertNotIn(self.page.code, self.page.address)
+        with patch.object(web.time, "monotonic", return_value=0):
+            for _ in range(web.PAIR_ATTEMPTS):
+                self.assertEqual(self.page.pair("client", ""), 403)
+            self.assertEqual(self.page.pair("client", self.page.code), 429)
+        with patch.object(web.time, "monotonic", return_value=61):
+            self.assertEqual(self.page.pair("client", self.page.code.upper()), 200)
+
+    def test_browser_must_pair_and_invalid_sticks_are_refused(self):
         client = http.client.HTTPConnection("127.0.0.1", self.page._server.server_port, timeout=2)
         self.addCleanup(client.close)
         client.request("GET", "/")
-        self.assertEqual(client.getresponse().status, 404)
+        self.assertIn(b"Pair this browser", client.getresponse().read())
+        client.request("GET", "/picture")
+        self.assertEqual(client.getresponse().status, 403)
+        client.request("POST", "/state", "{}")
+        self.assertEqual(client.getresponse().status, 403)
+        client.request("POST", "/pair", json.dumps({"code": self.page.code}))
+        response = client.getresponse()
+        self.assertEqual(response.status, 204)
+        cookie = response.getheader("Set-Cookie")
+        self.assertTrue("HttpOnly" in cookie and "SameSite=Strict" in cookie)
+        response.read()
+        headers = {"Cookie": cookie.split(";")[0]}
+        client.request("GET", "/", headers=headers)
+        self.assertIn(b"Return to station", client.getresponse().read())
+        client.request("POST", "/state", "{}", {**headers, "Origin": "http://example.invalid"})
+        self.assertEqual(client.getresponse().status, 403)
         for value in (2, -2, float("nan"), float("inf"), True, "1"):
             body = json.dumps(dict(page="a", drive=value, turn=0, sequence=2))
-            client.request("POST", f"/{self.page.key}/state", body)
+            client.request("POST", "/state", body, headers)
             self.assertEqual(client.getresponse().status, 400)
         self.assertEqual(self.page.input(), ("", {}))
-        client.request("POST", f"/{self.page.key}/state", json.dumps({"command": STOP}))
+        client.request("POST", "/state", json.dumps({"command": STOP}), headers)
         self.assertEqual(client.getresponse().status, 200)
         self.assertEqual(self.page.input(), (STOP, {}))
 
@@ -63,7 +97,7 @@ class PhoneTests(unittest.TestCase):
         frame, stamp = object(), web.time.monotonic()
         self.page._camera = Mock()
         self.page._camera.snapshot.return_value = frame, stamp
-        driver = Mock(battery=80, volume=60, message="Ready", mode="", hunt_style="Patrol")
+        driver = Mock(battery=80, volume=60, message="Ready", mode="")
         driver.sees.return_value = "first", []
         self.page.show(driver, True)
         self.page._camera.snapshot.return_value = object(), stamp + 1

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pair browser · Dust Vader</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 18px; background: #101419; color: #f7fafb; font: 16px/1.5 system-ui,sans-serif }
+form { width: min(390px,100%); background: #1b222a; border: 1px solid #35404b; border-radius: 20px; padding: 28px }
+strong { color: #7de6d2; letter-spacing: .14em; font-size: 13px }
+h1 { margin: 16px 0 6px; font-size: 26px }
+p { color: #becbd4; margin: 0 0 22px }
+label { font-weight: 600 }
+input,button { display:block; margin-top: 10px; padding: 13px; font: inherit; border-radius: 10px; width: 100% }
+input { background: #101419; color: white; border: 1px solid #627584; font: 22px monospace; letter-spacing:.17em; text-align:center }
+button { font-weight: 700; background: #7de6d2; color:#102125; border: 0; cursor:pointer }
+output { display: block; color: #ffb1a9; margin-top: 10px }
+</style>
+</head>
+<body>
+<form>
+<strong>DUST VADER</strong>
+<h1>Pair this browser</h1>
+<p>Enter the eight letters and numbers shown beside the browser address in the desktop controller.</p>
+<label for="code">Pairing code</label>
+<input id="code" type="password" minlength="8" maxlength="8" required autocomplete="off" autocapitalize="off" spellcheck="false">
+<button>Connect</button>
+<output aria-live="polite"></output>
+</form>
+<script>
+document.querySelector("form").onsubmit = async event => {
+  event.preventDefault();
+  const field = document.getElementById("code");
+  const message = document.querySelector("output");
+  const body = JSON.stringify({code: field.value});
+  field.value = "";
+  try {
+    const response = await fetch("/pair", {method:"POST", body});
+    if (response.ok) { location.replace("/"); return; }
+    message.textContent = response.status === 429 ? "Too many attempts. Wait a minute." : "Check the desktop code and try again.";
+  } catch {
+    message.textContent = "Cannot reach the controller. Check the network.";
+  }
+};
+</script>
+</body>
+</html>

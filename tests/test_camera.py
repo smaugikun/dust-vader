@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest.mock import Mock
 
-from camera import Camera
+from controller.camera import Camera
 
 
 class CameraTests(unittest.TestCase):

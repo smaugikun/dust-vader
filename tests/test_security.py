@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import get_token
 import security_panel as ui
+from setup import get_token
 from tests.controller_fixture import drive
 
 

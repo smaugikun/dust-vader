@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1e24">
+<title>Dust Vader</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100dvh; margin: auto; max-width: 1200px; background: #101419; color: #f4f7fb;
+    font: 16px/1.35 system-ui, sans-serif; overscroll-behavior: none; user-select: none;
+    display: grid; grid-template: auto minmax(100px, 1fr) auto / 1fr 1fr;
+    grid-template-areas: "info info" "view view" "drive turn"; gap: 12px;
+    padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  body:has(#view[hidden]) { grid-template-rows: auto 0 1fr; }
+  #info { grid-area: info; min-width: 0; }
+  #actions { position: sticky; top: 0; background: #101419; z-index: 2; }
+  header, #actions, #sound { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header { justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #35404b; }
+  header strong { color: #7de6d2; letter-spacing: .13em; font-size: 15px; }
+  #state, #keys { color: #bbc8d3; font-size: 14px; }
+  #message { color: #ffe192; padding: 10px 0; font-weight: 500; }
+  #message.bad, #warning { color: #ffaba4; }
+  #warning:not(:empty) { font-size: 14px; padding-bottom: 8px; }
+  button, summary {
+    flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border: 1px solid #465363; border-radius: 11px;
+    background: #202832; color: #f4f7fb; font: inherit; font-weight: 600; touch-action: manipulation;
+    cursor: pointer; text-align: center; overflow-wrap: anywhere;
+  }
+  button:hover, button:active, button[aria-pressed=true] { background: #35485a; }
+  button:disabled { opacity: .5; cursor: default; }
+  #stop { background: #bc323b; border-color: #fa7b80; font-size: 19px; }
+  #stop:active { background: #e13c47; }
+  #hunt { color: #80e9d7; border-color: #4b998e; }
+  details { margin-top: 9px; }
+  summary { min-height: 0; background: transparent; padding: 8px 4px; border: 0; text-align: left; color: #b7c8da; font-size: 14px; }
+  #sound button { font-size: 14px; }
+  #keys { padding-top: 6px; }
+  :focus-visible { outline: 3px solid #ffe192; outline-offset: 2px; }
+  #view { grid-area: view; position: relative; min-width: 0; align-self: center; }
+  canvas { display: block; width: 100%; max-height: max(160px, 100dvh - 455px); aspect-ratio: 16/9; object-fit: contain; background: #080b0f; border-radius: 14px; }
+  #frozen { position: absolute; inset: 0 0 auto; padding: 8px; background: #1c1e24e6; color: #ffaba4; text-align: center; }
+  .stick { place-self: center; text-align: center; color: #bbc8d3; font-size: 14px; }
+  #drive { grid-area: drive; }
+  #turn { grid-area: turn; }
+  .base {
+    position: relative; width: min(39vw, 23dvh, 185px); aspect-ratio: 1; margin: 0 auto 8px;
+    border: 2px solid #506172; border-radius: 50%; background: #1b232d; touch-action: none; cursor: grab;
+  }
+  .base span { position: absolute; color: #b8cbdc; font-size: 18px; line-height: 1; }
+  .up { top: 8px; left: 0; right: 0; }
+  .down { bottom: 8px; left: 0; right: 0; }
+  .left { left: 8px; top: calc(50% - 9px); }
+  .right { right: 8px; top: calc(50% - 9px); }
+  .knob { position: absolute; inset: 29%; border-radius: 50%; background: #7de6d2; pointer-events: none; }
+  @media (max-width: 660px) {
+    #actions, #sound { display: grid; grid-template-columns: 1fr 1fr; }
+    #stop { grid-column: 1 / -1; }
+    #actions:has(#camera[hidden]) #home { grid-column: 1 / -1; }
+    #camera { grid-column: 1 / -1; }
+    #keys { display: none; }
+    header { gap: 4px; }
+    button { font-size: 15px; }
+  }
+  @media (orientation: landscape) {
+    body { grid-template: auto minmax(0, 1fr) / 1fr minmax(0, 3fr) 1fr; grid-template-areas: "info info info" "drive view turn"; }
+    body:has(#view[hidden]) { grid-template-rows: auto 1fr; grid-template-areas: "info info info" "drive drive turn"; grid-template-columns: 1fr 0 1fr; }
+    .base { width: min(17vw, 36dvh, 190px); }
+    canvas { max-height: max(130px, 100dvh - 290px); }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    body { padding: 6px 12px; gap: 6px; }
+    header { padding-bottom: 3px; }
+    #actions { display: flex; }
+    #message { padding: 4px 0; font-size: 14px; }
+    details { margin-top: 2px; }
+    summary { padding: 4px; }
+    canvas { max-height: max(110px, 100dvh - 160px); }
+    .stick { font-size: 12px; }
+    #keys { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div id="info">
+    <header><strong>DUST VADER</strong><div id="state">Connecting...</div></header>
+    <div id="message" role="status">Waiting for the desktop controller.</div>
+    <div id="warning"></div>
+    <div id="actions">
+      <button id="stop" type="button">Stop</button>
+      <button id="home" type="button">Return to station</button>
+      <button id="hunt" type="button" aria-pressed="false" hidden>Hunt</button>
+      <button id="camera" type="button" aria-pressed="false" hidden>Show camera</button>
+    </div>
+    <details>
+      <summary id="audioTitle">Voice and volume</summary>
+      <div id="sound">
+        <button id="source">Enable character voices</button>
+        <button id="voice">Voice</button>
+        <button id="language">Language</button>
+        <button id="talk">Talk</button>
+        <button id="announce">Speech</button>
+        <button id="test">Preview</button>
+        <button id="quieter">Volume -</button>
+        <button id="louder">Volume +</button>
+      </div>
+    </details>
+    <div id="keys">WASD or arrows to drive &nbsp; / &nbsp; Space to stop &nbsp; / &nbsp; H for Hunt &nbsp; / &nbsp; R to return</div>
+  </div>
+  <div id="view" hidden>
+    <canvas id="picture" width="960" height="540" role="img" aria-label="Live picture from the robot"></canvas>
+    <div id="frozen">Waiting for the picture ...</div>
+  </div>
+  <div class="stick" id="drive">
+    <div class="base"><span class="up">&#9650;</span><span class="down">&#8635;</span><div class="knob"></div></div>
+    Drive / Turn around
+  </div>
+  <div class="stick" id="turn">
+    <div class="base"><span class="left">&#9664;</span><span class="right">&#9654;</span><div class="knob"></div></div>
+    Steer left / right
+  </div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const page = Math.random().toString(36).slice(2, 12);
+const stick = {drive: 0, turn: 0};
+const held = new Set();
+const KEYS = {
+  ArrowUp: ["drive", -1], KeyW: ["drive", -1], ArrowDown: ["drive", 1], KeyS: ["drive", 1],
+  ArrowLeft: ["turn", -1], KeyA: ["turn", -1], ArrowRight: ["turn", 1], KeyD: ["turn", 1],
+};
+const shortcuts = {KeyH: "hunt", KeyR: "home", KeyV: "voice", KeyL: "language", KeyB: "talk",
+  KeyN: "announce", KeyT: "test", PageDown: "quieter", PageUp: "louder"};
+let command = "";
+let sequence = 0;
+let changed = () => {};
+
+function setUpStick(name, along) {
+  const base = $(name).querySelector(".base");
+  const knob = base.querySelector(".knob");
+  let finger = null;
+  const set = value => {
+    stick[name] = value;
+    const way = value * base.clientWidth * 0.32;
+    knob.style.transform = along === "x" ? `translateX(${way}px)` : `translateY(${way}px)`;
+    changed();
+  };
+  const follow = event => {
+    const box = base.getBoundingClientRect();
+    const from = along === "x" ? event.clientX - box.x - box.width / 2 : event.clientY - box.y - box.height / 2;
+    set(Math.max(-1, Math.min(1, from / (box.width * 0.4))));
+  };
+  const release = () => { finger = null; set(0); };
+  base.addEventListener("pointerdown", event => {
+    if (finger !== null) return;
+    finger = event.pointerId;
+    base.setPointerCapture(finger);
+    follow(event);
+  });
+  base.addEventListener("pointermove", event => { if (event.pointerId === finger) follow(event); });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+    base.addEventListener(end, event => { if (event.pointerId === finger) release(); });
+  return release;
+}
+const releases = [setUpStick("drive", "y"), setUpStick("turn", "x")];
+let gamepadArmed = false;
+const letGo = () => {
+  gamepadArmed = false;
+  if (command !== "stop") command = "";
+  held.clear();
+  releases.forEach(release => release());
+};
+addEventListener("blur", letGo);
+addEventListener("pagehide", letGo);
+document.addEventListener("visibilitychange", letGo);
+document.addEventListener("contextmenu", event => event.preventDefault());
+
+addEventListener("keydown", event => {
+  if (event.code === "Space") {
+    event.preventDefault();
+    if (!event.repeat) ask("stop");
+    return;
+  }
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.code in shortcuts) {
+    event.preventDefault();
+    const button = $(shortcuts[event.code]);
+    if (!button.hidden && !button.disabled) button.click();
+    return;
+  }
+  if (!(event.code in KEYS)) return;
+  event.preventDefault();
+  held.add(event.code);
+  changed();
+});
+addEventListener("keyup", event => { if (held.delete(event.code)) changed(); });
+
+function gamepad() {
+  if (!document.hasFocus() || document.hidden || !navigator.getGamepads) return {};
+  let pad;
+  try { pad = Array.from(navigator.getGamepads()).find(p => p?.mapping === "standard"); }
+  catch { return {}; }
+  if (!pad) { gamepadArmed = false; return {}; }
+  const axis = (i, negative, positive) => {
+    const digital = Number(pad.buttons[positive].pressed) - Number(pad.buttons[negative].pressed);
+    return digital || (Math.abs(pad.axes[i]) > 0.25 ? pad.axes[i] : 0);
+  };
+  const drive = axis(1, 12, 13), turn = axis(2, 14, 15);
+  if (!drive && !turn) gamepadArmed = true;
+  return gamepadArmed ? {drive, turn} : {};
+}
+
+function wanted(name, pad) {
+  const pressed = [...held].map(code => KEYS[code]).filter(([which]) => which === name);
+  return pressed.length ? Math.sign(pressed.reduce((sum, [, way]) => sum + way, 0)) : stick[name] || pad[name] || 0;
+}
+
+const ask = what => {
+  if (command === "stop") return;
+  command = what;
+  if (what === "stop") letGo();
+  changed();
+};
+$("stop").addEventListener("click", () => ask("stop"));
+$("home").addEventListener("click", () => ask("go home"));
+$("hunt").addEventListener("click", () => ask($("hunt").getAttribute("aria-pressed") === "true" ? "stop" : "hunt"));
+
+for (const button of $("sound").querySelectorAll("button"))
+  button.addEventListener("click", () => ask(button.id));
+
+function say(message, bad) {
+  if ($("message").textContent !== message) $("message").textContent = message;
+  $("message").classList.toggle("bad", bad);
+}
+
+// One message at a time, so an old one can't arrive after a newer one.
+async function talk() {
+  for (;;) {
+    const next = new Promise(resolve => { changed = resolve; });
+    const asked = command;
+    command = "";  // if this message is lost, the robot must not set off minutes later
+    try {
+      const pad = gamepad();
+      const answer = await fetch("state", {
+        method: "POST",
+        body: JSON.stringify({page, sequence: ++sequence, drive: wanted("drive", pad), turn: wanted("turn", pad), command: asked}),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (answer.status === 403) { location.replace("/"); return; }
+      if (!answer.ok) throw new Error(answer.status);
+      const robot = await answer.json();
+      $("state").textContent = "Battery " + (robot.battery ?? "?") + "%   /   Volume " + (robot.volume ?? "?") + "%   /   " + (robot.moving === "-" ? "Idle" : robot.moving);
+      say(robot.message, robot.stopUnconfirmed || /button on the robot/.test(robot.message));
+      $("warning").textContent = [robot.warning, robot.fan].filter(Boolean).join("   /   ");
+      $("source").hidden = !robot.camera;
+      $("source").textContent = robot.recorded ? "Use Xiaomi preview" : "Use character voices";
+      $("voice").textContent = "Voice: " + robot.voice;
+      $("language").textContent = "Language: " + robot.language;
+      $("talk").textContent = "Talk: " + robot.talk;
+      $("announce").textContent = robot.speech ? "Mute speech" : "Enable speech";
+      $("test").textContent = robot.recorded ? "Preview voice" : "Test Xiaomi voice";
+      $("audioTitle").textContent = robot.recorded ? "Voice and volume   /   " + robot.voice + "   " + robot.language + (robot.speech ? "" : "   (muted)") : "Voice and volume   /   Xiaomi preview";
+      $("hunt").hidden = !robot.canHunt && robot.mode !== "hunt";
+      $("hunt").textContent = robot.mode === "hunt" ? "Stop Hunt" : "Hunt";
+      $("hunt").setAttribute("aria-pressed", robot.mode === "hunt");
+      $("camera").hidden = !robot.camera;
+      if (!robot.camera) showCamera(false);
+    } catch {
+      if (asked === "stop") command = "stop";
+      letGo();
+      $("state").textContent = "Status unavailable";
+      say("Connection lost. Check the robot and stop it manually.", true);
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    await Promise.race([next, new Promise(resolve => setTimeout(resolve, 100))]);
+  }
+}
+
+const MARK_COLORS = {goal: "#ffd25a", doorway: "#8fc7ff", person: "#7dff9b", nobody: "#c8c8c8"};
+
+function drawMarks(pen, {saw = "", marks = []}) {
+  const {width, height} = pen.canvas;
+  pen.font = "600 24px system-ui, sans-serif";
+  pen.textBaseline = "middle";
+  const label = (left, top, text, color) => {
+    const wide = Math.min(pen.measureText(text).width + 16, width);
+    left = Math.min(left, width - wide);
+    pen.fillStyle = "#1c1e24";
+    pen.fillRect(left, top, wide, 34);
+    pen.fillStyle = color;
+    pen.fillText(text, left + 8, top + 18, wide - 16);
+  };
+  marks.forEach((mark, number) => {
+    const color = MARK_COLORS[mark.kind];
+    const left = mark.left * width, top = mark.top * height;
+    pen.strokeStyle = color;
+    pen.lineWidth = mark.kind === "goal" ? 6 : 3;
+    pen.strokeRect(left, top, mark.right * width - left, mark.bottom * height - top);
+    label(left, top + 6 + number % 6 * 34, mark.text, color);  // side by side they would overlap
+  });
+  if (saw) label(0, height - 34, `I see: ${saw}`, "#fff");
+  const seen = [saw, ...marks.map(mark => mark.text)].filter(Boolean).join(". ");
+  pen.canvas.setAttribute("aria-label", `Live picture from the robot. ${seen}`);
+}
+
+let watching = 0;  // goes up with every switch, so an old loop knows to end
+let last = 0;
+
+function showCamera(on) {
+  if (on === !$("view").hidden) return;
+  $("view").hidden = !on;
+  $("camera").setAttribute("aria-pressed", on);
+  $("camera").textContent = on ? "Hide camera" : "Show camera";
+  watching++;
+  if (on) watch(watching);
+}
+$("camera").addEventListener("click", () => showCamera($("view").hidden));
+
+async function watch(mine) {
+  const canvas = $("picture");
+  let taken = "";
+  last = 0;
+  canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+  while (mine === watching) {
+    try {
+      const answer = await fetch("picture?" + taken, {signal: AbortSignal.timeout(3000)});
+      if (answer.status === 204) continue;
+      if (answer.status !== 200) throw new Error(answer.status);
+      const image = await createImageBitmap(await answer.blob());
+      try {
+        if (mine !== watching) return;
+        taken = answer.headers.get("Picture");
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      } finally {
+        image.close();
+      }
+      drawMarks(canvas.getContext("2d"), JSON.parse(answer.headers.get("Seen") || "{}"));
+      last = performance.now();
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
+}
+setInterval(() => {
+  const age = (performance.now() - last) / 1000;
+  $("frozen").hidden = last && age < 1.5;
+  $("frozen").textContent = last ? `Picture frozen for ${age.toFixed(0)} s` : "Waiting for the picture ...";
+}, 250);
+
+talk();
+</script>
+</body>
+</html>
